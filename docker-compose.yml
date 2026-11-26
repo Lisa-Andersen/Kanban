@@ -1,0 +1,60 @@
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: KanBanFrontend/Dockerfile
+    environment:
+      VITE_API_BASE_URL: "http://localhost:8080"
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+
+  backend:
+    build:
+      context: .
+      dockerfile: KanbanBackend/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:1717 # Set the URL for the ASP.NET Core application - health check is /api/health/
+      ConnectionStrings__DefaultConnection: "Server=localhost,1433;Database=Kanban;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;"
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    ports:
+      - "8081:1717"
+
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
+    ports:
+      - "1433:1433"
+    volumes:
+      - kanban-sql-data:/var/opt/mssql
+
+  db-init:
+    image: mcr.microsoft.com/mssql-tools:latest
+    depends_on:
+      - db
+    environment:
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
+    volumes:
+      - ./KanbanBackend/KanbanBackend/Database/DatabaseSetup.sql:/setup/DatabaseSetup.sql:ro
+    entrypoint:
+      - /bin/bash
+      - -c
+      - |
+        for attempt in {1..60}; do
+          if /opt/mssql-tools/bin/sqlcmd -S db -U sa -P "$$MSSQL_SA_PASSWORD" -C -Q "SELECT 1" >/dev/null 2>&1; then
+            exec /opt/mssql-tools/bin/sqlcmd -S db -U sa -P "$$MSSQL_SA_PASSWORD" -C -b -i /setup/DatabaseSetup.sql
+          fi
+          sleep 2
+        done
+        echo "SQL Server did not become ready in time." >&2
+        exit 1
+
+volumes:
+  kanban-sql-data:
