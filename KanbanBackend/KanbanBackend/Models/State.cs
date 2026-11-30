@@ -1,9 +1,9 @@
 namespace KanbanBackend.Models;
 public enum State
 {
-    Backlog,
-    ToDo,
-    InProgress,
-    QA_TEST,
-    Done,    
+    Backlog = 1,
+    ToDo = 2,
+    InProgress = 3,
+    QaTests = 4,
+    Done = 5
 }
