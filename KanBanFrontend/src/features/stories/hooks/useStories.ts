@@ -7,7 +7,7 @@ import { createTasks } from '../../tasks/utils/taskUtils'
 const emptyDraft: StoryDraft = {
   title: '',
   description: '',
-  assignee: '',
+  responsible: '',
   estimation: 1,
   tasks: '',
   relatedUserStoryId: null,
@@ -48,7 +48,7 @@ export function useStories(
     setDraft({
       title: story.title,
       description: story.description,
-      assignee: story.assignee,
+      responsible: story.responsible,
       estimation: story.estimation,
       tasks: story.tasks.map((task) => task.title).join('\n'),
       relatedUserStoryId: null,
@@ -62,7 +62,7 @@ export function useStories(
     if (
       !draft.title.trim() ||
       !draft.description.trim() ||
-      !draft.assignee.trim() ||
+      !draft.responsible.trim() ||
       (form === 'bug' && relatedUserStoryId === null)
     ) return
 
@@ -71,7 +71,7 @@ export function useStories(
         const story: Omit<UserStory, 'id' | 'type'> = {
           title: draft.title.trim(),
           description: draft.description.trim(),
-          assignee: draft.assignee.trim(),
+          responsible: draft.responsible.trim(),
           estimation: draft.estimation,
           tasks: createTasks(draft.tasks),
           columnId: draft.columnId,
@@ -102,7 +102,7 @@ export function useStories(
         const bug: Omit<BugUserStory, 'id' | 'type'> = {
           title: draft.title.trim(),
           description: draft.description.trim(),
-          assignee: draft.assignee.trim(),
+          responsible: draft.responsible.trim(),
           estimation: draft.estimation,
           relatedUserStoryId,
           columnId: draft.columnId,
@@ -121,14 +121,14 @@ export function useStories(
               ...item,
               title: draft.title.trim(),
               description: draft.description.trim(),
-              assignee: draft.assignee.trim(),
+              responsible: draft.responsible.trim(),
               estimation: draft.estimation,
               columnId: draft.columnId,
               tasks: createTasks(draft.tasks, item.tasks),
             }
           }),
         )
-        setBackendMessage('Ændringen blev gemt lokalt, fordi backend endnu ikke er tilgængelig.')
+        setBackendMessage('The changes were saved locally because the backend is unavailable.')
         closeForm()
         return
       }
@@ -141,7 +141,7 @@ export function useStories(
           type: 'user-story',
           title: draft.title.trim(),
           description: draft.description.trim(),
-          assignee: draft.assignee.trim(),
+          responsible: draft.responsible.trim(),
           estimation: draft.estimation,
           tasks: createTasks(draft.tasks),
           columnId: draft.columnId,
@@ -154,7 +154,7 @@ export function useStories(
           type: 'bug',
           title: draft.title.trim(),
           description: draft.description.trim(),
-          assignee: draft.assignee.trim(),
+          responsible: draft.responsible.trim(),
           estimation: draft.estimation,
           relatedUserStoryId,
           columnId: draft.columnId,
@@ -162,7 +162,7 @@ export function useStories(
         setItems((current) => [...current, bug])
       }
 
-      setBackendMessage('Kortet blev gemt lokalt, fordi backend endnu ikke er tilgængelig.')
+      setBackendMessage('The card was saved locally because the backend is unavailable.')
       closeForm()
     }
   }

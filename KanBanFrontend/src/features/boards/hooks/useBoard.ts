@@ -19,7 +19,7 @@ export function useBoard() {
       })
       .catch(() => {
         if (!cancelled) {
-          setBackendMessage('Backend er endnu ikke tilgængelig. Demo-data vises lokalt.')
+          setBackendMessage('The backend is not available yet. Showing demo data locally.')
         }
       })
       .finally(() => {
@@ -44,7 +44,7 @@ export function useBoard() {
     try {
       await boardService.updateColumn(item, columnId)
     } catch {
-      setBackendMessage('Kolonnens ændring er gemt lokalt. Backend er ikke tilgængelig.')
+      setBackendMessage('The column change was saved locally. The backend is unavailable.')
     }
   }
 

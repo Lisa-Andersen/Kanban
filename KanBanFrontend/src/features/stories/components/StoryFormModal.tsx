@@ -41,32 +41,32 @@ export function StoryFormModal({
       >
         <div className="modal-header">
           <div>
-            <p className="eyebrow">{form === 'bug' ? 'Bug registrering' : editingStoryId ? 'Rediger opgave' : 'Ny opgave'}</p>
-            <h2 id="form-title">{form === 'bug' ? 'Ny Bug userstory' : editingStoryId ? 'Rediger userstory' : 'Ny userstory'}</h2>
+            <p className="eyebrow">{form === 'bug' ? 'Bug report' : editingStoryId ? 'Edit task' : 'New task'}</p>
+            <h2 id="form-title">{form === 'bug' ? 'New bug report' : editingStoryId ? 'Edit user story' : 'New user story'}</h2>
           </div>
-          <button className="close-button" type="button" aria-label="Luk" onClick={onClose}>×</button>
+          <button className="close-button" type="button" aria-label="Close" onClick={onClose}>×</button>
         </div>
 
         <form onSubmit={onSubmit}>
           <label>
-            Titel
-            <input required value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} placeholder="Skriv en kort titel" />
+            Title
+            <input required value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} placeholder="Enter a short title" />
           </label>
           <label>
-            Beskrivelse
-            <textarea required rows={3} value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} placeholder="Beskriv userstoryen" />
+            Description
+            <textarea required rows={3} value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} placeholder="Describe the user story" />
           </label>
 
           {form === 'user' && (
             <label>
-              Tasks (én per linje)
-              <textarea rows={4} value={draft.tasks} onChange={(event) => setDraft({ ...draft, tasks: event.target.value })} placeholder={'Lav komponent\nTilføj tests'} />
+              Tasks (one per line)
+              <textarea rows={4} value={draft.tasks} onChange={(event) => setDraft({ ...draft, tasks: event.target.value })} placeholder={'Build component\nAdd tests'} />
             </label>
           )}
 
           {form === 'bug' && (
             <label>
-              Relateret userstory
+              Related user story
               <select
                 required
                 value={draft.relatedUserStoryId ?? ''}
@@ -86,17 +86,17 @@ export function StoryFormModal({
 
           <div className="form-row">
             <label>
-              Ansvarlig
-              <input required value={draft.assignee} onChange={(event) => setDraft({ ...draft, assignee: event.target.value })} placeholder="Navn" />
+              Responsible
+              <input required value={draft.responsible} onChange={(event) => setDraft({ ...draft, responsible: event.target.value })} placeholder="Name" />
             </label>
             <label>
-              Estimation
+              Estimate
               <input required type="number" min="1" value={draft.estimation} onChange={(event) => setDraft({ ...draft, estimation: Number(event.target.value) })} />
             </label>
           </div>
 
           <label>
-            Kolonne
+            Column
             <select value={draft.columnId} onChange={(event) => setDraft({ ...draft, columnId: event.target.value as ColumnId })}>
               {columns.map((column) => (
                 <option key={column.id} value={column.id}>{column.title}</option>
@@ -105,9 +105,9 @@ export function StoryFormModal({
           </label>
 
           <div className="modal-actions">
-            <button className="button ghost" type="button" onClick={onClose}>Annuller</button>
+            <button className="button ghost" type="button" onClick={onClose}>Cancel</button>
             <button className="button primary" type="submit">
-              {form === 'bug' ? 'Opret bug' : editingStoryId ? 'Gem ændringer' : 'Opret userstory'}
+              {form === 'bug' ? 'Create bug' : editingStoryId ? 'Save changes' : 'Create user story'}
             </button>
           </div>
         </form>

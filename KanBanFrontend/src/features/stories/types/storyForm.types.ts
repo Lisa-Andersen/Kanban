@@ -5,7 +5,7 @@ export type StoryForm = 'user' | 'bug' | null
 export interface StoryDraft {
   title: string
   description: string
-  assignee: string
+  responsible: string
   estimation: number
   tasks: string
   relatedUserStoryId: number | null
