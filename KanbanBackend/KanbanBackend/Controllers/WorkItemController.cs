@@ -1,12 +1,21 @@
 ﻿
+using KanbanBackend.DTOs;
+using KanbanBackend.Services.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
 namespace KanbanBackend.Controllers;
 
 [ApiController]
-[Route("api/userstories")]
-public class UserStoriesController : ControllerBase
+[Route("api/workitems")]
+public class WorkItemController : ControllerBase
 {
+    private readonly IWorkItemService _service;
+
+    public WorkItemController(IWorkItemService service)
+    {
+        _service = service;
+    }
+
     [HttpPost]
     public IActionResult NewUserStory()
     {
@@ -29,5 +38,13 @@ public class UserStoriesController : ControllerBase
     public IActionResult DeleteUserStory(int id)
     {
         return StatusCode(501, "Not implemented yet");
+    }
+
+    [HttpGet]
+    public async Task<ActionResult<List<WorkItemDto>>> GetAllWorkItems()
+    {
+        var workItems = await _service.GetAllWorkItemsAsync();
+
+        return Ok(workItems);
     }
 }

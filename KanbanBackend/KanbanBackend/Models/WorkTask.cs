@@ -1,2 +1,7 @@
 namespace KanbanBackend.Models;
-public record WorkTask(string Title, bool Done);
+
+public record WorkTask(
+    int Id,
+    string Title,
+    bool Done
+);

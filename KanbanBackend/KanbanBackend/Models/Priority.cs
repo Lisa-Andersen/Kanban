@@ -1,8 +1,8 @@
 namespace KanbanBackend.Models;
 public enum Priority
 {
-Essential,
- High, 
- Medium,
- Low,   
+ Essential = 1,
+ High = 2,
+ Medium = 3,
+ Low = 4
 }
