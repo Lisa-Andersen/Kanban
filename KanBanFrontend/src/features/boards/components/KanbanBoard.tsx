@@ -27,7 +27,7 @@ export function KanbanBoard({
   const [draggedId, setDraggedId] = useState<number | null>(null)
 
   const relatedTitle = (storyId: number) =>
-    items.find((item) => item.id === storyId)?.title ?? 'Ukendt user story'
+    items.find((item) => item.id === storyId)?.title ?? 'Unknown user story'
 
   const handleDrop = (event: DragEvent, columnId: ColumnId) => {
     event.preventDefault()

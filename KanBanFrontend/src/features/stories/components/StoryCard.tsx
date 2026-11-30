@@ -31,11 +31,11 @@ export function StoryCard({
             <button
               className="edit-button"
               type="button"
-              aria-label={`Rediger ${item.title}`}
+              aria-label={`Edit ${item.title}`}
               onClick={() => onEdit(item)}
               draggable={false}
             >
-              Rediger
+              Edit
             </button>
           )}
         </div>
@@ -52,15 +52,15 @@ export function StoryCard({
 
       {item.type === 'bug' && (
         <p className="relation">
-          <span>Refererer til</span>
+          <span>Related to</span>
           {relatedTitle}
         </p>
       )}
 
       <div className="card-footer">
-        <div className="assignee">
-          <span className="avatar">{item.assignee.charAt(0).toUpperCase()}</span>
-          <span>{item.assignee}</span>
+        <div className="responsible">
+          <span className="avatar">{item.responsible.charAt(0).toUpperCase()}</span>
+          <span>{item.responsible}</span>
         </div>
         <span className="estimate">{item.estimation} p</span>
       </div>

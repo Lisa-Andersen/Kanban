@@ -26,10 +26,10 @@ function App() {
         </div>
         <div className="header-actions">
           <button className="button secondary" type="button" onClick={() => stories.openForm('bug')}>
-            + Ny Bug userstory
+          + New Bug
           </button>
           <button className="button primary" type="button" onClick={() => stories.openForm('user')}>
-            + Ny userstory
+          + New User Story
           </button>
         </div>
       </header>
@@ -37,12 +37,12 @@ function App() {
       {backendMessage && (
         <div className="notice" role="status">
           {backendMessage}
-          <button type="button" aria-label="Luk besked" onClick={() => setBackendMessage(null)}>×</button>
+          <button type="button" aria-label="Dismiss message" onClick={() => setBackendMessage(null)}>×</button>
         </div>
       )}
 
       {loading ? (
-        <p className="loading">Indlæser board...</p>
+        <p className="loading">Loading board...</p>
       ) : (
         <KanbanBoard
           items={items}

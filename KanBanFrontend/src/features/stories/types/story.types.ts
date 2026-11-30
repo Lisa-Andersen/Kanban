@@ -7,7 +7,7 @@ export interface UserStory {
   title: string
   description: string
   tasks: Task[]
-  assignee: string
+  responsible: string
   estimation: number
   columnId: ColumnId
 }
@@ -17,7 +17,7 @@ export interface BugUserStory {
   type: 'bug'
   title: string
   description: string
-  assignee: string
+  responsible: string
   estimation: number
   relatedUserStoryId: number
   columnId: ColumnId

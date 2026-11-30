@@ -1,100 +1,55 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { kanbanService } from './kanbanService'
+import { boardService } from '../features/boards/services/boardService'
+import type { BugUserStory, UserStory } from '../features/stories/types/story.types'
 
-// Cleanup after each test to ensure a clean state for the next test
 afterEach(() => {
-  // Restore all mocks to their original implementations after each test
-  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
-// Test suite for the kanbanService module
-describe('kanbanService', () => {
-
-  // Test to verify that user stories and bug stories are loaded correctly
-  it('loads user stories and bug stories', async () => {
-    const fetchMock = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(new Response(JSON.stringify([{ id: '1', type: 'user-story' }]), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify([{ id: '2', type: 'bug' }]), { status: 200 }))
-
-    const items = await kanbanService.getItems()
-
-    expect(items).toHaveLength(2)
-    expect(fetchMock).toHaveBeenCalledTimes(2)
-  })
-
-  // Test to verify that a user story can be created with a POST request
-  it('creates a user story with POST', async () => {
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ id: 'story-1', type: 'user-story' }), { status: 201 }),
-    )
-
-    await kanbanService.createUserStory({
-      title: 'Ny story',
-      description: 'Beskrivelse',
-      assignee: 'Anna',
-      estimation: 3,
-      tasks: [],
-      columnId: 'backlog',
-    })
-
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/userstories',
-      expect.objectContaining({ method: 'POST' }),
-    )
-  })
-
-  // Test to verify that a bug story can be created with a POST request
-  it('updates a card column with PATCH', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ id: '1', columnId: 'done' }), { status: 200 }),
-    )
-
-    await kanbanService.updateColumn(
-      {
-        id: '1',
-        type: 'user-story',
-        title: 'Story',
-        description: 'Beskrivelse',
-        assignee: 'Anna',
-        estimation: 2,
-        tasks: [],
-        columnId: 'backlog',
-      },
-      'done',
-    )
-
-    expect(fetch).toHaveBeenCalledWith(
-      '/api/userstories/1',
-      expect.objectContaining({
-        method: 'PATCH',
-        body: JSON.stringify({ columnId: 'done' }),
-      }),
-    )
-  })
-
-  // Test to verify that a user story can be updated with a PUT request
-  it('updates a user story with PUT', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ id: '1', title: 'Opdateret story' }), { status: 200 }),
-    )
-
-    await kanbanService.updateUserStory({
-      id: '1',
+describe('boardService', () => {
+  it('loads user stories and bug stories from their current endpoints', async () => {
+    const userStory: UserStory = {
+      id: 1,
       type: 'user-story',
-      title: 'Opdateret story',
-      description: 'Beskrivelse',
-      assignee: 'Anna',
-      estimation: 5,
+      title: 'Create account',
+      description: 'Allow account creation',
       tasks: [],
-      columnId: 'todo',
-    })
+      responsible: 'Anna',
+      estimation: 3,
+      columnId: 'backlog',
+    }
+    const bug: BugUserStory = {
+      id: 2,
+      type: 'bug',
+      title: 'Account form fails',
+      description: 'The form rejects valid data',
+      responsible: 'Mikkel',
+      estimation: 2,
+      relatedUserStoryId: 1,
+      columnId: 'qa-test',
+    }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify([userStory])))
+      .mockResolvedValueOnce(new Response(JSON.stringify([bug])))
+    vi.stubGlobal('fetch', fetchMock)
 
-    expect(fetch).toHaveBeenCalledWith(
-      '/api/userstories/1',
-      expect.objectContaining({
-        method: 'PUT',
-      }),
-    )
+    await expect(boardService.getItems()).resolves.toEqual([userStory, bug])
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/userstories', expect.any(Object))
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/buguserstories', expect.any(Object))
+  })
+
+  it.each([
+    ['user story', { id: 1, type: 'user-story', title: 'Story', description: '', tasks: [], responsible: '', estimation: 1, columnId: 'backlog' } as UserStory, '/api/userstories/1'],
+    ['bug', { id: 2, type: 'bug', title: 'Bug', description: '', responsible: '', estimation: 1, relatedUserStoryId: 1, columnId: 'backlog' } as BugUserStory, '/api/buguserstories/2'],
+  ])('moves a %s using its own endpoint', async (_label, item, path) => {
+    const updated = { ...item, columnId: 'done' }
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(updated)))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(boardService.updateColumn(item, 'done')).resolves.toEqual(updated)
+    expect(fetchMock).toHaveBeenCalledWith(path, expect.objectContaining({
+      method: 'PATCH',
+      body: JSON.stringify({ columnId: 'done' }),
+    }))
   })
 })
