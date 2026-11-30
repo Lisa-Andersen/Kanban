@@ -86,6 +86,13 @@
   font-size: 13px; 
 }
 
+.health-status
+{
+  margin: 12px 32px 0;
+  color: #596174;
+  font-size: 13px;
+}
+
 .notice button, .close-button 
 { 
   border: 0; 

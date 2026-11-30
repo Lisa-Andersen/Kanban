@@ -179,4 +179,33 @@ describe('Kanban board', () => {
 
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
+
+  it('pings the health endpoint and displays the backend response', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === '/api/health') {
+        return new Response(JSON.stringify({ message: 'Welcome to the Kanban API!' }), {
+          status: 200,
+        })
+      }
+
+      return new Response(JSON.stringify([]), { status: 200 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'Ping backend' }))
+
+    expect(await screen.findByText('Backend responded: Welcome to the Kanban API!')).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith('/api/health', expect.any(Object))
+  })
+
+  it('shows an error when the health endpoint cannot be reached', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'Ping backend' }))
+
+    expect(await screen.findByText('Backend ping failed: Backend unavailable')).toBeInTheDocument()
+  })
 })
