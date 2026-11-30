@@ -87,8 +87,8 @@ public class WorkItemRepository : IWorkItemRepository
                     ParentWorkItemId: reader["ParentWorkItemID"] as int?,
                     OwnerId: reader["OwnerID"] as int?,
                     SprintDone: reader["SprintDone"] as int?,
-                    CreatedAt: (DateTime)reader["CreatedAt"],
-                    LastUpdated: reader["UpdatedAt"] as DateTime?,
+                    //CreatedAt: (DateTime)reader["CreatedAt"],
+                    //LastUpdated: reader["UpdatedAt"] as DateTime?,
                     SortOrder: (int)reader["SortOrder"],
                     Tasks: new List<WorkTask>()
                 );
