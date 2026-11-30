@@ -1,5 +1,6 @@
-﻿using KanbanBackend.Repositories.Interfaces;
+﻿using KanbanBackend.Models;
 using Microsoft.Data.SqlClient;
+using KanbanBackend.Repositories.Interfaces;
 
 namespace KanbanBackend.Repositories;
 
@@ -13,8 +14,10 @@ public class WorkItemRepository : IWorkItemRepository
             ?? throw new InvalidOperationException("Connection string is missing.");
     }
 
-    public async Task GetAllWorkItemsAsync()
+    public async Task<List<WorkItem>> GetAllWorkItemsAsync()
     {
+        Dictionary<int, WorkItem> workItems = new();
+
         await using var connection = new SqlConnection(_connectionString);
         await connection.OpenAsync();
 
@@ -66,8 +69,43 @@ public class WorkItemRepository : IWorkItemRepository
 
         while (await reader.ReadAsync())
         {
-            // TODO: Map results once models are available.
-            Console.WriteLine(reader["WorkItemTitle"]);
+            int workItemId = reader.GetInt32(
+                reader.GetOrdinal("WorkItemID"));
+
+            if (!workItems.TryGetValue(workItemId, out var workItem))
+            {
+                workItem = new WorkItem(
+                    Id: workItemId,
+                    FeatureId: reader["FeatureID"] as int?,
+                    Title: (string)reader["WorkItemTitle"],
+                    Description: reader["WorkItemDescription"] as string,
+                    State: (State)(int)reader["StateID"],
+                    Priority: (Priority)(int)reader["PriorityID"],
+                    Type: (string)reader["WorkItemType"],
+                    EstimatedDays: reader["WorkItemEstimatedDays"] as decimal?,
+                    UserNote: reader["UserNote"] as string,
+                    ParentWorkItemId: reader["ParentWorkItemID"] as int?,
+                    OwnerId: reader["OwnerID"] as int?,
+                    SprintDone: reader["SprintDone"] as int?,
+                    CreatedAt: (DateTime)reader["CreatedAt"],
+                    LastUpdated: reader["UpdatedAt"] as DateTime?,
+                    SortOrder: (int)reader["SortOrder"],
+                    Tasks: new List<WorkTask>()
+                );
+
+                workItems.Add(workItemId, workItem);
+            }
+
+            if (reader["TaskID"] != DBNull.Value)
+            {
+                workItem.Tasks.Add(new WorkTask(
+                    Id: (int)reader["TaskID"],
+                    Title: (string)reader["TaskTitle"],
+                    Done: (bool)reader["TaskDone"]
+                ));
+            }
         }
+
+        return workItems.Values.ToList();
     }
 }

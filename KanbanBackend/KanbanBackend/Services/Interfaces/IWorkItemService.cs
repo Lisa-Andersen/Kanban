@@ -1,6 +1,8 @@
-namespace KanbanBackend.Services.Interfaces
+using KanbanBackend.DTOs;
+
+namespace KanbanBackend.Services.Interfaces;
+
+public interface IWorkItemService
 {
-    public interface IWorkItemService
-    {
-    }
+    Task<List<WorkItemDto>> GetAllWorkItemsAsync();
 }

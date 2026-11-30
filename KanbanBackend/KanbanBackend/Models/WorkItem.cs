@@ -13,8 +13,8 @@ public record WorkItem(
     int? ParentWorkItemId,
     int? OwnerId,
     int? SprintDone,
-    DateTime CreatedAt,
-    DateTime? LastUpdated,
+    //DateTime CreatedAt,
+    //DateTime? LastUpdated,
     int SortOrder,
     List<WorkTask> Tasks
 );
