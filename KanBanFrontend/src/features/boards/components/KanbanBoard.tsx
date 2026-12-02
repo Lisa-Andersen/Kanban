@@ -1,5 +1,5 @@
 import { useState, type DragEvent } from 'react'
-import type { KanbanItem, UserStory } from '../../stories/types/story.types'
+import type { KanbanItem } from '../../stories/types/story.types'
 import { StoryCard } from '../../stories/components/StoryCard'
 import type { ColumnId } from '../types/board.types'
 
@@ -14,7 +14,7 @@ const columns: { id: ColumnId; title: string }[] = [
 interface KanbanBoardProps {
   items: KanbanItem[]
   onMove: (itemId: number, columnId: ColumnId) => void
-  onEditStory: (story: UserStory) => void
+  onEditStory: (story: KanbanItem) => void
   onToggleTask: (taskId: number) => void
 }
 
@@ -58,7 +58,7 @@ export function KanbanBoard({
                   key={item.id}
                   relatedTitle={item.type === 'bug' ? relatedTitle(item.relatedUserStoryId) : undefined}
                   onDragStart={() => setDraggedId(item.id)}
-                  onEdit={item.type === 'user-story' ? () => onEditStory(item) : undefined}
+                  onEdit={() => onEditStory(item)}
                   onToggleTask={onToggleTask}
                 />
               ))}

@@ -17,6 +17,10 @@ export const storyService = {
     return api.put<UserStory>(`${USER_STORIES_PATH}/${story.id}`, story)
   },
 
+  async updateBugStory(story: BugUserStory): Promise<BugUserStory> {
+    return api.put<BugUserStory>(`${BUG_USER_STORIES_PATH}/${story.id}`, story)
+  },
+
   async deleteItem(item: KanbanItem): Promise<void> {
     const path =
       item.type === 'bug'

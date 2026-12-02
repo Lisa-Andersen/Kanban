@@ -80,11 +80,8 @@ function App() {
           >
             {isLoadingWorkItems ? 'Loading work items...' : 'Load database work items'}
           </button>
-          <button className="button secondary" type="button" onClick={() => stories.openForm('bug')}>
-            + New Bug
-          </button>
-          <button className="button primary" type="button" onClick={() => stories.openForm('user')}>
-            + New User Story
+          <button className="button primary" type="button" onClick={() => stories.openForm()}>
+            New User Story
           </button>
         </div>
       </header>
@@ -124,6 +121,7 @@ function App() {
       {stories.form && (
         <StoryFormModal
           form={stories.form}
+          onFormChange={stories.changeFormType}
           draft={stories.draft}
           setDraft={stories.setDraft}
           editingStoryId={stories.editingStoryId}

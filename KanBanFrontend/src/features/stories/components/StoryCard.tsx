@@ -1,11 +1,11 @@
-import type { KanbanItem, UserStory } from '../types/story.types'
+import type { KanbanItem } from '../types/story.types'
 import { TaskList } from '../../tasks/components/TaskList'
 
 interface StoryCardProps {
   item: KanbanItem
   relatedTitle?: string
   onDragStart: () => void
-  onEdit?: (story: UserStory) => void
+  onEdit?: (story: KanbanItem) => void
   onToggleTask: (taskId: number) => void
 }
 
@@ -27,7 +27,7 @@ export function StoryCard({
           {item.type === 'bug' ? 'BUG' : 'STORY'}
         </span>
         <div className="card-heading-actions">
-          {item.type === 'user-story' && onEdit && (
+          {onEdit && (
             <button
               className="edit-button"
               type="button"
