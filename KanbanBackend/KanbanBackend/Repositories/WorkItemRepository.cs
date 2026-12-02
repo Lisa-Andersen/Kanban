@@ -67,12 +67,6 @@ public class WorkItemRepository : IWorkItemRepository
         await using var command = new SqlCommand(sql, connection);
         await using var reader = await command.ExecuteReaderAsync();
 
-        // Temporary debugging
-        Console.WriteLine($"Server: {connection.DataSource}");
-        Console.WriteLine($"Database: {connection.Database}");
-        Console.WriteLine($"Has rows: {reader.HasRows}");
-        // TMP Debug End
-
         while (await reader.ReadAsync())
         {
             int workItemId = reader.GetInt32(
@@ -111,8 +105,6 @@ public class WorkItemRepository : IWorkItemRepository
                 ));
             }
         }
-
-        Console.WriteLine($"Repository count: {workItems.Count}"); //TMP Code
 
         return workItems.Values.ToList();
     }
