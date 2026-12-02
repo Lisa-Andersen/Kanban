@@ -59,4 +59,51 @@ public class WorkItemService : IWorkItemService
             Done: task.Done
         );
     }
+
+    public async Task<int> CreateWorkItemAsync(WorkItemDto workItemDto)
+    {
+        if (string.IsNullOrWhiteSpace(workItemDto.Title))
+            throw new ArgumentException("Title is required.");
+
+        if (!Enum.IsDefined(typeof(State), workItemDto.StateId))
+            throw new ArgumentException("Invalid state.");
+
+        if (!Enum.IsDefined(typeof(Priority), workItemDto.PriorityId))
+            throw new ArgumentException("Invalid priority.");
+
+        if (workItemDto.Type is not ("UserStory" or "Bug"))
+            throw new ArgumentException("Invalid work item type.");
+
+        if (workItemDto.EstimatedDays < 0)
+            throw new ArgumentException("Estimated days cannot be negative.");
+
+        if (workItemDto.Tasks is null)
+            throw new ArgumentException("Tasks must be provided.");
+
+        if (workItemDto.Tasks.Any(task => string.IsNullOrWhiteSpace(task.Title)))
+            throw new ArgumentException("Tasks must have a title.");
+
+        var workItem = new WorkItem(
+            Id: 0,
+            FeatureId: workItemDto.FeatureId,
+            Title: workItemDto.Title,
+            Description: workItemDto.Description,
+            State: (State)workItemDto.StateId,
+            Priority: (Priority)workItemDto.PriorityId,
+            Type: workItemDto.Type,
+            EstimatedDays: workItemDto.EstimatedDays,
+            UserNote: workItemDto.UserNote,
+            ParentWorkItemId: workItemDto.ParentWorkItemId,
+            OwnerId: workItemDto.OwnerId,
+            SprintDone: null,
+            SortOrder: 0,
+            Tasks: workItemDto.Tasks.Select(task => new WorkTask(
+                Id: 0,
+                Title: task.Title,
+                Done: task.Done
+            )).ToList()
+        );
+
+        return await _repository.CreateWorkItemAsync(workItem);
+    }
 }

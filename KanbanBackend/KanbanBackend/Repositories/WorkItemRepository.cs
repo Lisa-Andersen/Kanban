@@ -116,4 +116,109 @@ public class WorkItemRepository : IWorkItemRepository
 
         return workItems.Values.ToList();
     }
+
+    public async Task<int> CreateWorkItemAsync(WorkItem workItem)
+    {
+        await using var connection = new SqlConnection(_connectionString);
+        await connection.OpenAsync();
+
+        using var transaction = connection.BeginTransaction();
+
+        try
+        {
+            const string sql = """
+            INSERT INTO dbo.WorkItems (
+                FeatureID,
+                Title,
+                Description,
+                StateID,
+                PriorityID,
+                Type,
+                EstimatedDays,
+                UserNote,
+                ParentWorkItemID,
+                OwnerID
+            )
+            OUTPUT INSERTED.WorkItemID
+            VALUES (
+                @FeatureID,
+                @Title,
+                @Description,
+                @StateID,
+                @PriorityID,
+                @Type,
+                @EstimatedDays,
+                @UserNote,
+                @ParentWorkItemID,
+                @OwnerID
+            );
+            """;
+
+            await using var command = new SqlCommand(sql, connection, transaction);
+
+            command.Parameters.AddWithValue("@FeatureID", (object?)workItem.FeatureId ?? DBNull.Value);
+            command.Parameters.AddWithValue("@Title", workItem.Title);
+            command.Parameters.AddWithValue("@Description", (object?)workItem.Description ?? DBNull.Value);
+            command.Parameters.AddWithValue("@StateID", (int)workItem.State);
+            command.Parameters.AddWithValue("@PriorityID", (int)workItem.Priority);
+            command.Parameters.AddWithValue("@Type", workItem.Type);
+            command.Parameters.AddWithValue("@EstimatedDays", (object?)workItem.EstimatedDays ?? DBNull.Value);
+            command.Parameters.AddWithValue("@UserNote", (object?)workItem.UserNote ?? DBNull.Value);
+            command.Parameters.AddWithValue("@ParentWorkItemID", (object?)workItem.ParentWorkItemId ?? DBNull.Value);
+            command.Parameters.AddWithValue("@OwnerID", (object?)workItem.OwnerId ?? DBNull.Value);
+
+            int workItemId = (int)(await command.ExecuteScalarAsync()
+                ?? throw new InvalidOperationException("Failed to create WorkItem."));
+
+            const string taskSql = """
+            INSERT INTO dbo.Tasks (
+                WorkItemID,
+                Title,
+                Done
+            )
+            VALUES (
+                @WorkItemID,
+                @Title,
+                @Done
+            );
+            """;
+
+            foreach (var task in workItem.Tasks)
+            {
+                await using var taskCommand = new SqlCommand(
+                    taskSql, connection, transaction);
+
+                taskCommand.Parameters.AddWithValue("@WorkItemID", workItemId);
+                taskCommand.Parameters.AddWithValue("@Title", task.Title);
+                taskCommand.Parameters.AddWithValue("@Done", task.Done);
+
+                await taskCommand.ExecuteNonQueryAsync();
+            }
+
+            await transaction.CommitAsync();
+
+            return workItemId;
+        }
+        catch
+        {
+            await transaction.RollbackAsync();
+            throw;
+        }
+    }
+
+    public Task<bool> UpdateWorkItemAsync(WorkItem workItem)
+    {
+        throw new NotImplementedException();
+    }
+
+    public Task<bool> DeleteWorkItemAsync(int id)
+    {
+        throw new NotImplementedException();
+
+    }
+
+    public Task<bool> MoveWorkItemAsync(int id, State state, int sortOrder)
+    {
+        throw new NotImplementedException();
+    }
 }

@@ -17,25 +17,35 @@ public class WorkItemController : ControllerBase
     }
 
     [HttpPost]
-    public IActionResult NewUserStory()
+    public async Task<IActionResult> CreateWorkItem(
+    [FromBody] WorkItemDto workItemDto)
     {
-        return StatusCode(501, "Not implemented yet");
+        try
+        {
+            int workItemId = await _service.CreateWorkItemAsync(workItemDto);
+
+            return StatusCode(201, new { Id = workItemId });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { Message = ex.Message });
+        }
     }
 
     [HttpPut("{id}")]
-    public IActionResult UpdateUserStory(int id)
+    public IActionResult UpdateWorkItem(int id)
     {
         return StatusCode(501, "Not implemented yet");
     }
 
     [HttpPut("{id}/move")]
-    public IActionResult MoveUserStory(int id)
+    public IActionResult MoveWorkItem(int id)
     {
         return StatusCode(501, "Not implemented yet");
     }
 
     [HttpDelete("{id}")]
-    public IActionResult DeleteUserStory(int id)
+    public IActionResult DeleteWorkItem(int id)
     {
         return StatusCode(501, "Not implemented yet");
     }
