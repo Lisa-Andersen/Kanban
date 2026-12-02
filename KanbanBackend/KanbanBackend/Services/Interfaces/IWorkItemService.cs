@@ -9,4 +9,6 @@ public interface IWorkItemService
     Task<int> CreateWorkItemAsync(WorkItemDto workItemDto);
 
     Task<bool> UpdateWorkItemAsync(int id, WorkItemDto workItemDto);
+
+    Task<bool> DeleteWorkItemAsync(int id);
 }

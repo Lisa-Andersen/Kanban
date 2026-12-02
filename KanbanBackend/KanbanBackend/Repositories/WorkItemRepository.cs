@@ -266,6 +266,30 @@ public class WorkItemRepository : IWorkItemRepository
         }
     }
 
+    public async Task<bool> DeleteWorkItemAsync(int id)
+    {
+        await using var connection = new SqlConnection(_connectionString);
+        await connection.OpenAsync();
+
+        const string sql = """
+        DELETE FROM dbo.WorkItems
+        WHERE WorkItemID = @WorkItemID;
+        """;
+
+        await using var command = new SqlCommand(sql, connection);
+
+        command.Parameters.AddWithValue("@WorkItemID", id);
+
+        int affectedRows = await command.ExecuteNonQueryAsync();
+
+        return affectedRows > 0;
+    }
+
+    public Task<bool> MoveWorkItemAsync(int id, State state, int sortOrder)
+    {
+        throw new NotImplementedException();
+    }
+
     private async Task UpdateTasksAsync(
     WorkItem workItem,
     SqlConnection connection,
@@ -372,16 +396,5 @@ public class WorkItemRepository : IWorkItemRepository
 
             await command.ExecuteNonQueryAsync();
         }
-    }
-
-    public Task<bool> DeleteWorkItemAsync(int id)
-    {
-        throw new NotImplementedException();
-
-    }
-
-    public Task<bool> MoveWorkItemAsync(int id, State state, int sortOrder)
-    {
-        throw new NotImplementedException();
     }
 }

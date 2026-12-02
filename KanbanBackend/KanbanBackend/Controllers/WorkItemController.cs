@@ -59,9 +59,21 @@ public class WorkItemController : ControllerBase
     }
 
     [HttpDelete("{id}")]
-    public IActionResult DeleteWorkItem(int id)
+    public async Task<IActionResult> DeleteWorkItem([FromRoute] int id)
     {
-        return StatusCode(501, "Not implemented yet");
+        try
+        {
+            bool deleted = await _service.DeleteWorkItemAsync(id);
+
+            if (!deleted)
+                return NotFound();
+
+            return NoContent();
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { Message = ex.Message });
+        }
     }
 
     [HttpGet]

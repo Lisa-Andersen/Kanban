@@ -82,6 +82,13 @@ public class WorkItemService : IWorkItemService
         return await _repository.UpdateWorkItemAsync(workItem);
     }
 
+    public async Task<bool> DeleteWorkItemAsync(int id)
+    {
+        if (id <= 0)
+            throw new ArgumentException("Invalid WorkItem ID.");
+
+        return await _repository.DeleteWorkItemAsync(id);
+    }
 
     private static WorkTaskDto MapTaskToDto(WorkTask task)
     {
