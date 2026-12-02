@@ -5,11 +5,16 @@ import { useBoard } from '../features/boards/hooks/useBoard'
 import { StoryFormModal } from '../features/stories/components/StoryFormModal'
 import { useStories } from '../features/stories/hooks/useStories'
 import { useTasks } from '../features/tasks/hooks/useTasks'
+import { boardService } from '../features/boards/services/boardService'
 import { healthService } from '../services/healthService'
+import type { WorkItemDto } from '../types/api.types'
 
 function App() {
   const [isPingingBackend, setIsPingingBackend] = useState(false)
   const [healthMessage, setHealthMessage] = useState<string | null>(null)
+  const [isLoadingWorkItems, setIsLoadingWorkItems] = useState(false)
+  const [databaseWorkItems, setDatabaseWorkItems] = useState<WorkItemDto[] | null>(null)
+  const [workItemsError, setWorkItemsError] = useState<string | null>(null)
   const {
     items,
     setItems,
@@ -36,6 +41,21 @@ function App() {
     }
   }
 
+  const loadWorkItems = async () => {
+    setIsLoadingWorkItems(true)
+    setDatabaseWorkItems(null)
+    setWorkItemsError(null)
+
+    try {
+      setDatabaseWorkItems(await boardService.getWorkItems())
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : 'Unknown error'
+      setWorkItemsError(`Could not load database work items: ${detail}`)
+    } finally {
+      setIsLoadingWorkItems(false)
+    }
+  }
+
   return (
     <main className="kanban-app">
       <header className="topbar">
@@ -52,6 +72,14 @@ function App() {
           >
             {isPingingBackend ? 'Pinging backend...' : 'Ping backend'}
           </button>
+          <button
+            className="button ghost"
+            type="button"
+            onClick={loadWorkItems}
+            disabled={isLoadingWorkItems}
+          >
+            {isLoadingWorkItems ? 'Loading work items...' : 'Load database work items'}
+          </button>
           <button className="button secondary" type="button" onClick={() => stories.openForm('bug')}>
             + New Bug
           </button>
@@ -65,6 +93,14 @@ function App() {
         <p className="health-status" role="status" aria-live="polite">
           {healthMessage}
         </p>
+      )}
+
+      {workItemsError && <p className="work-items-error" role="alert">{workItemsError}</p>}
+      {databaseWorkItems && (
+        <section className="database-work-items" aria-label="Database work items">
+          <h2>Work items returned by the backend</h2>
+          <pre>{JSON.stringify(databaseWorkItems, null, 2)}</pre>
+        </section>
       )}
 
       {backendMessage && (

@@ -93,6 +93,39 @@
   font-size: 13px;
 }
 
+.database-work-items
+{
+  margin: 12px 32px 0;
+  padding: 16px;
+  border: 1px solid #dfe3ea;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.database-work-items h2
+{
+  margin: 0 0 12px;
+  color: #172033;
+  font-size: 16px;
+}
+
+.database-work-items pre
+{
+  max-height: 360px;
+  overflow: auto;
+  margin: 0;
+  color: #252d3d;
+  font: 12px/1.5 monospace;
+  white-space: pre-wrap;
+}
+
+.work-items-error
+{
+  margin: 12px 32px 0;
+  color: #a33b50;
+  font-size: 13px;
+}
+
 .notice button, .close-button 
 { 
   border: 0; 

@@ -208,4 +208,53 @@ describe('Kanban board', () => {
 
     expect(await screen.findByText('Backend ping failed: Backend unavailable')).toBeInTheDocument()
   })
+
+  it('loads and displays work-item JSON returned by the backend', async () => {
+    const user = userEvent.setup()
+    const workItems = [{
+      id: 12,
+      featureId: 3,
+      title: 'Database story',
+      description: 'Loaded from SQL Server',
+      stateId: 2,
+      state: 'ToDo',
+      priorityId: 1,
+      priority: 'Essential',
+      type: 'UserStory',
+      estimatedDays: 2,
+      userNote: null,
+      parentWorkItemId: null,
+      ownerId: 4,
+      sprintDone: null,
+      sortOrder: 1,
+      tasks: [{ id: 20, title: 'Verify database data', done: false }],
+    }]
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === '/api/workitems') {
+        return new Response(JSON.stringify(workItems), { status: 200 })
+      }
+
+      return new Response(JSON.stringify([]), { status: 200 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'Load database work items' }))
+
+    const result = await screen.findByRole('region', { name: 'Database work items' })
+    expect(result).toHaveTextContent('"title": "Database story"')
+    expect(result).toHaveTextContent('"done": false')
+    expect(fetchMock).toHaveBeenCalledWith('/api/workitems', expect.any(Object))
+  })
+
+  it('shows an error when database work items cannot be loaded', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'Load database work items' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not load database work items: Backend unavailable',
+    )
+  })
 })
