@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { boardService } from '../features/boards/services/boardService'
-import type { BugUserStory, UserStory } from '../features/stories/types/story.types'
-import type { WorkItemDto } from '../types/api.types'
+import { boardService } from './boardService'
+import type { BugUserStory, UserStory } from '../../stories/types/story.types'
+import type { WorkItemDto } from '../../../types/api.types'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -68,17 +68,29 @@ describe('boardService', () => {
   })
 
   it.each([
-    ['user story', { id: 1, type: 'user-story', title: 'Story', description: '', tasks: [], responsible: '', estimation: 1, columnId: 'backlog' } as UserStory, '/api/userstories/1'],
-    ['bug', { id: 2, type: 'bug', title: 'Bug', description: '', responsible: '', estimation: 1, relatedUserStoryId: 1, columnId: 'backlog' } as BugUserStory, '/api/buguserstories/2'],
-  ])('moves a %s using its own endpoint', async (_label, item, path) => {
-    const updated = { ...item, columnId: 'done' }
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(updated)))
+    ['backlog', 1],
+    ['todo', 2],
+    ['in-progress', 3],
+    ['qa-test', 4],
+    ['done', 5],
+  ] as const)('moves an item to %s using PUT and its state ID', async (columnId, stateId) => {
+    const item: UserStory = {
+      id: 1,
+      type: 'user-story',
+      title: 'Story',
+      description: '',
+      tasks: [],
+      responsible: '',
+      estimation: 1,
+      columnId: 'backlog',
+    }
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }))
     vi.stubGlobal('fetch', fetchMock)
 
-    await expect(boardService.updateColumn(item, 'done')).resolves.toEqual(updated)
-    expect(fetchMock).toHaveBeenCalledWith(path, expect.objectContaining({
-      method: 'PATCH',
-      body: JSON.stringify({ columnId: 'done' }),
+    await expect(boardService.updateColumn(item, columnId)).resolves.toBeUndefined()
+    expect(fetchMock).toHaveBeenCalledWith(`/api/workitems/1/move`, expect.objectContaining({
+      method: 'PUT',
+      body: JSON.stringify({ stateId }),
     }))
   })
 })

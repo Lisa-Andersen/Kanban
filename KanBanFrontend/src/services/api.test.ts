@@ -21,7 +21,6 @@ describe('api', () => {
   it.each([
     ['POST', (body: { title: string }) => api.post('/api/items', body)],
     ['PUT', (body: { title: string }) => api.put('/api/items/1', body)],
-    ['PATCH', (body: { title: string }) => api.patch('/api/items/1', body)],
   ])('serializes the body and sends %s requests', async (method, send) => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ id: 1 }), { status: 200 }),
