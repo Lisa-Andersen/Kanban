@@ -1,10 +1,11 @@
-import type { Dispatch, FormEvent, SetStateAction } from 'react'
+import type { ChangeEvent, Dispatch, FormEvent, SetStateAction } from 'react'
 import type { KanbanItem } from '../types/story.types'
-import type { StoryDraft, StoryForm } from '../types/storyForm.types'
+import type { StoryDraft, StoryForm, StoryType } from '../types/storyForm.types'
 import type { ColumnId } from '../../boards/types/board.types'
 
 interface StoryFormModalProps {
   form: Exclude<StoryForm, null>
+  onFormChange: (form: StoryType) => void
   draft: StoryDraft
   setDraft: Dispatch<SetStateAction<StoryDraft>>
   editingStoryId: number | null
@@ -23,6 +24,7 @@ const columns: { id: ColumnId; title: string }[] = [
 
 export function StoryFormModal({
   form,
+  onFormChange,
   draft,
   setDraft,
   editingStoryId,
@@ -41,13 +43,33 @@ export function StoryFormModal({
       >
         <div className="modal-header">
           <div>
-            <p className="eyebrow">{form === 'bug' ? 'Bug report' : editingStoryId ? 'Edit task' : 'New task'}</p>
-            <h2 id="form-title">{form === 'bug' ? 'New bug report' : editingStoryId ? 'Edit user story' : 'New user story'}</h2>
+            <p className="eyebrow">{editingStoryId !== null ? 'Edit work item' : 'New work item'}</p>
+            <h2 id="form-title">
+              {editingStoryId !== null
+                ? form === 'bug' ? 'Edit Bug User Story' : 'Edit User Story'
+                : 'New User Story'}
+            </h2>
           </div>
           <button className="close-button" type="button" aria-label="Close" onClick={onClose}>×</button>
         </div>
 
         <form onSubmit={onSubmit}>
+          {editingStoryId === null && (
+            <label>
+              Work item type
+              <select
+                aria-label="Work item type"
+                value={form}
+                onChange={(event: ChangeEvent<HTMLSelectElement>) =>
+                  onFormChange(event.target.value === 'bug' ? 'bug' : 'user')
+                }
+              >
+                <option value="user">User Story</option>
+                <option value="bug">Bug User Story</option>
+              </select>
+            </label>
+          )}
+
           <label>
             Title
             <input required value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} placeholder="Enter a short title" />
@@ -107,7 +129,9 @@ export function StoryFormModal({
           <div className="modal-actions">
             <button className="button ghost" type="button" onClick={onClose}>Cancel</button>
             <button className="button primary" type="submit">
-              {form === 'bug' ? 'Create bug' : editingStoryId ? 'Save changes' : 'Create user story'}
+              {editingStoryId !== null
+                ? 'Save changes'
+                : form === 'bug' ? 'Create Bug User Story' : 'Create User Story'}
             </button>
           </div>
         </form>

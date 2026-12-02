@@ -91,4 +91,21 @@ describe('KanbanBoard', () => {
     expect(onEditStory).toHaveBeenCalledWith(storyWithTask)
     expect(onToggleTask).toHaveBeenCalledWith(10)
   })
+
+  it('allows bug cards to be edited', () => {
+    const onEditStory = vi.fn()
+
+    render(
+      <KanbanBoard
+        items={[items[1]]}
+        onMove={vi.fn()}
+        onEditStory={onEditStory}
+        onToggleTask={vi.fn()}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Account form fails' }))
+
+    expect(onEditStory).toHaveBeenCalledWith(items[1])
+  })
 })

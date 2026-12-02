@@ -37,7 +37,7 @@ describe('Kanban board', () => {
     const user = userEvent.setup()
     render(<App />)
 
-    await user.click(await screen.findByRole('button', { name: '+ New User Story' }))
+    await user.click(await screen.findByRole('button', { name: 'New User Story' }))
 
     const dialog = screen.getByRole('dialog')
     await user.type(within(dialog).getByLabelText('Title'), 'Payment flow')
@@ -46,7 +46,7 @@ describe('Kanban board', () => {
     await user.type(within(dialog).getByLabelText('Responsible'), 'Freja')
     await user.clear(within(dialog).getByLabelText('Estimate'))
     await user.type(within(dialog).getByLabelText('Estimate'), '8')
-    await user.click(within(dialog).getByRole('button', { name: 'Create user story' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Create User Story' }))
 
     expect(await screen.findByText('Payment flow')).toBeInTheDocument()
     expect(screen.getByText('Add button')).toBeInTheDocument()
@@ -67,12 +67,12 @@ describe('Kanban board', () => {
     vi.stubGlobal('fetch', fetchMock)
     render(<App />)
 
-    await user.click(await screen.findByRole('button', { name: '+ New User Story' }))
+    await user.click(await screen.findByRole('button', { name: 'New User Story' }))
     const dialog = screen.getByRole('dialog')
     await user.type(within(dialog).getByLabelText('Title'), 'Backend story')
     await user.type(within(dialog).getByLabelText('Description'), 'Saved remotely')
     await user.type(within(dialog).getByLabelText('Responsible'), 'Freja')
-    await user.click(within(dialog).getByRole('button', { name: 'Create user story' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Create User Story' }))
 
     expect(await screen.findByText('Backend story')).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith(
@@ -87,13 +87,15 @@ describe('Kanban board', () => {
     const user = userEvent.setup()
     render(<App />)
 
-    await user.click(await screen.findByRole('button', { name: '+ New Bug' }))
+    await user.click(await screen.findByRole('button', { name: 'New User Story' }))
 
     const dialog = screen.getByRole('dialog')
+    await user.selectOptions(within(dialog).getByLabelText('Work item type'), 'bug')
+    expect(within(dialog).getByLabelText('Related user story')).toBeInTheDocument()
     await user.type(within(dialog).getByLabelText('Title'), 'Login fails')
     await user.type(within(dialog).getByLabelText('Description'), 'Login returns an error')
     await user.type(within(dialog).getByLabelText('Responsible'), 'Mads')
-    await user.click(within(dialog).getByRole('button', { name: 'Create bug' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Create Bug User Story' }))
 
     expect(await screen.findByText('Login fails')).toBeInTheDocument()
     expect(screen.getAllByText('Create a new user').length).toBeGreaterThanOrEqual(2)
@@ -119,6 +121,7 @@ describe('Kanban board', () => {
     await user.click(await screen.findByRole('button', { name: 'Edit Create a new user' }))
 
     const dialog = screen.getByRole('dialog')
+    expect(within(dialog).queryByLabelText('Work item type')).not.toBeInTheDocument()
     const title = within(dialog).getByLabelText('Title')
     await user.clear(title)
     await user.type(title, 'User creation updated')
@@ -132,16 +135,35 @@ describe('Kanban board', () => {
     const user = userEvent.setup()
     render(<App />)
 
-    await user.click(await screen.findByRole('button', { name: '+ New User Story' }))
+    await user.click(await screen.findByRole('button', { name: 'New User Story' }))
     const dialog = screen.getByRole('dialog')
 
     await user.type(within(dialog).getByLabelText('Title'), 'Story with repeated tasks')
     await user.type(within(dialog).getByLabelText('Description'), 'Description')
     await user.type(within(dialog).getByLabelText('Tasks (one per line)'), 'Same task\nSame task')
     await user.type(within(dialog).getByLabelText('Responsible'), 'Anna')
-    await user.click(within(dialog).getByRole('button', { name: 'Create user story' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Create User Story' }))
 
     expect(await screen.findAllByText('Same task')).toHaveLength(1)
+  })
+
+  it('edits an existing bug user story', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(await screen.findByRole('button', { name: 'Edit Card disappears after refresh' }))
+
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByRole('heading', { name: 'Edit Bug User Story' })).toBeInTheDocument()
+    expect(within(dialog).queryByLabelText('Work item type')).not.toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Related user story')).toHaveValue('2')
+
+    const title = within(dialog).getByLabelText('Title')
+    await user.clear(title)
+    await user.type(title, 'Card stays in its new column')
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+
+    expect(await screen.findByText('Card stays in its new column')).toBeInTheDocument()
   })
 
   it('moves a story by dropping it into another column', async () => {
@@ -173,7 +195,7 @@ describe('Kanban board', () => {
     render(<App />)
 
     expect(await screen.findByRole('status')).toHaveTextContent(
-      'The backend is not available yet. Showing demo data locally.',
+      'Some backend endpoints are still not implemented yet. Showing demo data locally.',
     )
     await user.click(screen.getByRole('button', { name: 'Dismiss message' }))
 

@@ -1,6 +1,7 @@
 import type { ColumnId } from '../../boards/types/board.types'
 
-export type StoryForm = 'user' | 'bug' | null
+export type StoryType = 'user' | 'bug'
+export type StoryForm = StoryType | null
 
 export interface StoryDraft {
   title: string

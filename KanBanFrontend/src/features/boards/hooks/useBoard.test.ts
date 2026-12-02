@@ -44,7 +44,7 @@ describe('useBoard', () => {
     await waitFor(() => expect(result.current.loading).toBe(false))
     expect(result.current.items).toEqual(initialItems)
     expect(result.current.backendMessage).toBe(
-      'The backend is not available yet. Showing demo data locally.',
+      'Some backend endpoints are still not implemented yet. Showing demo data locally.',
     )
   })
 

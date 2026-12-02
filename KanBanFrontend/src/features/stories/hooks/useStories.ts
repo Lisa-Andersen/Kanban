@@ -1,7 +1,7 @@
 import { useState, type Dispatch, type FormEvent, type SetStateAction } from 'react'
 import { storyService } from '../services/storyService'
 import type { BugUserStory, KanbanItem, UserStory } from '../types/story.types'
-import type { StoryDraft, StoryForm } from '../types/storyForm.types'
+import type { StoryDraft, StoryForm, StoryType } from '../types/storyForm.types'
 import { createTasks } from '../../tasks/utils/taskUtils'
 
 const emptyDraft: StoryDraft = {
@@ -25,7 +25,7 @@ export function useStories(
   const [draft, setDraft] = useState<StoryDraft>(emptyDraft)
   const [editingStoryId, setEditingStoryId] = useState<number | null>(null)
 
-  const openForm = (type: Exclude<StoryForm, null>) => {
+  const openForm = (type: StoryType = 'user') => {
     setDraft({
       ...emptyDraft,
       relatedUserStoryId:
@@ -36,23 +36,36 @@ export function useStories(
     setForm(type)
   }
 
+  const changeFormType = (type: StoryType) => {
+    setForm(type)
+    setDraft((current) => ({
+      ...current,
+      relatedUserStoryId:
+        type === 'bug'
+          ? items.find((item) => item.type === 'user-story')?.id ?? null
+          : null,
+    }))
+  }
+
   const closeForm = () => {
     setForm(null)
     setEditingStoryId(null)
     setDraft(emptyDraft)
   }
 
-  const openEditForm = (story: UserStory) => {
-    setEditingStoryId(story.id)
-    setForm('user')
+  const openEditForm = (item: KanbanItem) => {
+    setEditingStoryId(item.id)
+    setForm(item.type === 'bug' ? 'bug' : 'user')
     setDraft({
-      title: story.title,
-      description: story.description,
-      responsible: story.responsible,
-      estimation: story.estimation,
-      tasks: story.tasks.map((task) => task.title).join('\n'),
-      relatedUserStoryId: null,
-      columnId: story.columnId,
+      title: item.title,
+      description: item.description,
+      responsible: item.responsible,
+      estimation: item.estimation,
+      tasks: item.type === 'user-story'
+        ? item.tasks.map((task) => task.title).join('\n')
+        : '',
+      relatedUserStoryId: item.type === 'bug' ? item.relatedUserStoryId : null,
+      columnId: item.columnId,
     })
   }
 
@@ -94,6 +107,7 @@ export function useStories(
             closeForm()
             return
           }
+          return
         }
         const created = await storyService.createUserStory(story)
         setItems((current) => [...current, created])
@@ -107,25 +121,57 @@ export function useStories(
           relatedUserStoryId,
           columnId: draft.columnId,
         }
+        if (editingStoryId !== null) {
+          const existing = items.find(
+            (item): item is BugUserStory =>
+              item.id === editingStoryId && item.type === 'bug',
+          )
+          if (existing) {
+            const updated: BugUserStory = { ...existing, ...bug }
+            const saved = await storyService.updateBugStory(updated)
+            setItems((current) =>
+              current.map((item) => item.id === editingStoryId ? saved : item),
+            )
+            closeForm()
+            return
+          }
+          return
+        }
         const created = await storyService.createBugStory(bug)
         setItems((current) => [...current, created])
       }
       closeForm()
     } catch {
-      if (form === 'user' && editingStoryId !== null) {
+      if (editingStoryId !== null) {
         setItems((current) =>
           current.map((item) => {
-            if (item.id !== editingStoryId || item.type !== 'user-story') return item
+            if (item.id !== editingStoryId) return item
 
-            return {
+            if (item.type === 'user-story' && form === 'user') {
+              return {
+                ...item,
+                title: draft.title.trim(),
+                description: draft.description.trim(),
+                responsible: draft.responsible.trim(),
+                estimation: draft.estimation,
+                columnId: draft.columnId,
+                tasks: createTasks(draft.tasks, item.tasks),
+              }
+            }
+
+            if (item.type === 'bug' && form === 'bug' && relatedUserStoryId !== null) {
+              return {
               ...item,
               title: draft.title.trim(),
               description: draft.description.trim(),
               responsible: draft.responsible.trim(),
               estimation: draft.estimation,
+              relatedUserStoryId,
               columnId: draft.columnId,
-              tasks: createTasks(draft.tasks, item.tasks),
+              }
             }
+
+            return item
           }),
         )
         setBackendMessage('The changes were saved locally because the backend is unavailable.')
@@ -173,6 +219,7 @@ export function useStories(
     setDraft,
     editingStoryId,
     openForm,
+    changeFormType,
     closeForm,
     openEditForm,
     submitStory,

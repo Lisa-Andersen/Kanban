@@ -68,6 +68,27 @@ describe('storyService', () => {
     }))
   })
 
+  it('updates a bug story with PUT', async () => {
+    const bug: BugUserStory = {
+      id: 2,
+      type: 'bug',
+      title: 'Updated bug',
+      description: 'Updated details',
+      responsible: 'Mikkel',
+      estimation: 2,
+      relatedUserStoryId: 1,
+      columnId: 'done',
+    }
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(bug)))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(storyService.updateBugStory(bug)).resolves.toEqual(bug)
+    expect(fetchMock).toHaveBeenCalledWith('/api/buguserstories/2', expect.objectContaining({
+      method: 'PUT',
+      body: JSON.stringify(bug),
+    }))
+  })
+
   it.each([
     [{ id: 1, type: 'user-story', title: 'Story', description: '', tasks: [], responsible: '', estimation: 1, columnId: 'backlog' } as UserStory, '/api/userstories/1'],
     [{ id: 2, type: 'bug', title: 'Bug', description: '', responsible: '', estimation: 1, relatedUserStoryId: 1, columnId: 'backlog' } as BugUserStory, '/api/buguserstories/2'],

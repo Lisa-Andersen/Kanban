@@ -19,7 +19,7 @@ export function useBoard() {
       })
       .catch(() => {
         if (!cancelled) {
-          setBackendMessage('The backend is not available yet. Showing demo data locally.')
+          setBackendMessage('Some backend endpoints are still not implemented yet. Showing demo data locally.')
         }
       })
       .finally(() => {
