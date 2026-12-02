@@ -33,9 +33,23 @@ public class WorkItemController : ControllerBase
     }
 
     [HttpPut("{id}")]
-    public IActionResult UpdateWorkItem(int id)
+    public async Task<IActionResult> UpdateWorkItem(
+    [FromRoute] int id,
+    [FromBody] WorkItemDto workItemDto)
     {
-        return StatusCode(501, "Not implemented yet");
+        try
+        {
+            bool updated = await _service.UpdateWorkItemAsync(id, workItemDto);
+
+            if (!updated)
+                return NotFound();
+
+            return NoContent();
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { Message = ex.Message });
+        }
     }
 
     [HttpPut("{id}/move")]

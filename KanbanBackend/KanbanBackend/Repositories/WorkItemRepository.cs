@@ -206,9 +206,172 @@ public class WorkItemRepository : IWorkItemRepository
         }
     }
 
-    public Task<bool> UpdateWorkItemAsync(WorkItem workItem)
+    public async Task<bool> UpdateWorkItemAsync(WorkItem workItem)
     {
-        throw new NotImplementedException();
+        await using var connection = new SqlConnection(_connectionString);
+        await connection.OpenAsync();
+
+        using var transaction = connection.BeginTransaction();
+
+        try
+        {
+            const string sql = """
+            UPDATE dbo.WorkItems
+            SET
+                FeatureID = @FeatureID,
+                Title = @Title,
+                Description = @Description,
+                PriorityID = @PriorityID,
+                Type = @Type,
+                EstimatedDays = @EstimatedDays,
+                UserNote = @UserNote,
+                ParentWorkItemID = @ParentWorkItemID,
+                OwnerID = @OwnerID,
+                UpdatedAt = SYSUTCDATETIME()
+            WHERE WorkItemID = @WorkItemID;
+            """;
+
+            await using var command = new SqlCommand(
+                sql, connection, transaction);
+
+            command.Parameters.AddWithValue("@WorkItemID", workItem.Id);
+            command.Parameters.AddWithValue("@FeatureID", (object?)workItem.FeatureId ?? DBNull.Value);
+            command.Parameters.AddWithValue("@Title", workItem.Title);
+            command.Parameters.AddWithValue("@Description", (object?)workItem.Description ?? DBNull.Value);
+            command.Parameters.AddWithValue("@PriorityID", (int)workItem.Priority);
+            command.Parameters.AddWithValue("@Type", workItem.Type);
+            command.Parameters.AddWithValue("@EstimatedDays", (object?)workItem.EstimatedDays ?? DBNull.Value);
+            command.Parameters.AddWithValue("@UserNote", (object?)workItem.UserNote ?? DBNull.Value);
+            command.Parameters.AddWithValue("@ParentWorkItemID", (object?)workItem.ParentWorkItemId ?? DBNull.Value);
+            command.Parameters.AddWithValue("@OwnerID", (object?)workItem.OwnerId ?? DBNull.Value);
+
+            int affectedRows = await command.ExecuteNonQueryAsync();
+
+            if (affectedRows == 0)
+            {
+                await transaction.RollbackAsync();
+                return false;
+            }
+
+            await UpdateTasksAsync(workItem, connection, transaction);
+
+            await transaction.CommitAsync();
+
+            return true;
+        }
+        catch
+        {
+            await transaction.RollbackAsync();
+            throw;
+        }
+    }
+
+    private async Task UpdateTasksAsync(
+    WorkItem workItem,
+    SqlConnection connection,
+    SqlTransaction transaction)
+    {
+        // Retrieve existing Task IDs
+        HashSet<int> existingTaskIds = new();
+
+        const string selectSql = """
+        SELECT TaskID
+        FROM dbo.Tasks
+        WHERE WorkItemID = @WorkItemID;
+        """;
+
+        await using (var command = new SqlCommand(
+            selectSql, connection, transaction))
+        {
+            command.Parameters.AddWithValue("@WorkItemID", workItem.Id);
+
+            await using var reader = await command.ExecuteReaderAsync();
+
+            while (await reader.ReadAsync())
+            {
+                existingTaskIds.Add(reader.GetInt32(0));
+            }
+        }
+
+        // Identify Tasks included in the request
+        HashSet<int> incomingTaskIds = new();
+
+        foreach (var task in workItem.Tasks)
+        {
+            if (task.Id == 0)
+                continue;
+
+            if (!existingTaskIds.Contains(task.Id))
+                throw new ArgumentException(
+                    $"Task {task.Id} does not belong to this WorkItem.");
+
+            if (!incomingTaskIds.Add(task.Id))
+                throw new ArgumentException(
+                    $"Task {task.Id} appears multiple times.");
+        }
+
+        // Delete omitted Tasks
+        const string deleteSql = """
+        DELETE FROM dbo.Tasks
+        WHERE TaskID = @TaskID
+          AND WorkItemID = @WorkItemID;
+        """;
+
+        foreach (int taskId in existingTaskIds.Except(incomingTaskIds))
+        {
+            await using var command = new SqlCommand(
+                deleteSql, connection, transaction);
+
+            command.Parameters.AddWithValue("@TaskID", taskId);
+            command.Parameters.AddWithValue("@WorkItemID", workItem.Id);
+
+            await command.ExecuteNonQueryAsync();
+        }
+
+        // Insert new Tasks
+        const string insertSql = """
+        INSERT INTO dbo.Tasks (
+            WorkItemID,
+            Title,
+            Done
+        )
+        VALUES (
+            @WorkItemID,
+            @Title,
+            @Done
+        );
+        """;
+
+        // Update existing Tasks
+        const string updateSql = """
+        UPDATE dbo.Tasks
+        SET
+            Title = @Title,
+            Done = @Done
+        WHERE TaskID = @TaskID
+          AND WorkItemID = @WorkItemID;
+        """;
+
+        foreach (var task in workItem.Tasks)
+        {
+            bool isNewTask = task.Id == 0;
+
+            await using var command = new SqlCommand(
+                isNewTask ? insertSql : updateSql,
+                connection,
+                transaction);
+
+            command.Parameters.AddWithValue("@WorkItemID", workItem.Id);
+            command.Parameters.AddWithValue("@Title", task.Title);
+            command.Parameters.AddWithValue("@Done", task.Done);
+
+            if (!isNewTask)
+            {
+                command.Parameters.AddWithValue("@TaskID", task.Id);
+            }
+
+            await command.ExecuteNonQueryAsync();
+        }
     }
 
     public Task<bool> DeleteWorkItemAsync(int id)
