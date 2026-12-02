@@ -17,7 +17,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:1717 # Set the URL for the ASP.NET Core application - health check is /api/health/
-      ConnectionStrings__DefaultConnection: "Server=localhost,1433;Database=Kanban;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;"
+      ConnectionStrings__DefaultConnection: "Server=db,1433;Database=Kanban;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;"
     depends_on:
       db-init:
         condition: service_completed_successfully
@@ -41,15 +41,25 @@ services:
       - db
     environment:
       MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
+      SEED_TEST_DATA: ${SEED_TEST_DATA:-false}
     volumes:
       - ./KanbanBackend/KanbanBackend/Database/DatabaseSetup.sql:/setup/DatabaseSetup.sql:ro
+      - ./KanbanBackend/KanbanBackend/Database/TestData.sql:/setup/TestData.sql:ro
     entrypoint:
       - /bin/bash
       - -c
       - |
         for attempt in {1..60}; do
-          if /opt/mssql-tools/bin/sqlcmd -S db -U sa -P "$$MSSQL_SA_PASSWORD" -C -Q "SELECT 1" >/dev/null 2>&1; then
-            exec /opt/mssql-tools/bin/sqlcmd -S db -U sa -P "$$MSSQL_SA_PASSWORD" -C -b -i /setup/DatabaseSetup.sql
+          if /opt/mssql-tools/bin/sqlcmd -S db -U sa -P "$$MSSQL_SA_PASSWORD" -C -b -Q "IF EXISTS (SELECT 1 FROM sys.databases WHERE state <> 0) THROW 50001, 'Databases not ready', 1;" >/dev/null 2>&1; then
+
+            /opt/mssql-tools/bin/sqlcmd -S db -U sa -P "$$MSSQL_SA_PASSWORD" -C -b -i /setup/DatabaseSetup.sql || exit 1
+
+            if [ "$$SEED_TEST_DATA" = "true" ]; then
+              echo "Populating test data..."
+              /opt/mssql-tools/bin/sqlcmd -S db -U sa -P "$$MSSQL_SA_PASSWORD" -C -b -i /setup/TestData.sql || exit 1
+            fi
+
+            exit 0
           fi
           sleep 2
         done
