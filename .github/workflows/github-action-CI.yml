@@ -5,6 +5,7 @@ on: [push, pull_request]
 permissions:
   contents: read
   pull-requests: read
+  code-quality: write
 
 jobs:
   # Runs backend tests on every push and pull request.
@@ -38,12 +39,12 @@ jobs:
 
       - name: Upload backend coverage report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-code-coverage@v1
         with:
-          name: backend-coverage
-          path: KanbanBackend/TestResults/**/coverage.cobertura.xml
-          if-no-files-found: warn
-
+          file: KanbanBackend/TestResults/**/coverage.cobertura.xml
+          language: csharp
+          label: backend-coverage
+          
   # Runs frontend tests, linting, and build on every push and pull request.
   frontend:
     name: Frontend checks on ${{ matrix.os }}
@@ -80,8 +81,8 @@ jobs:
 
       - name: Upload frontend coverage report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-code-coverage@v1
         with:
-          name: frontend-coverage
-          path: KanBanFrontend/coverage
-          if-no-files-found: warn
+          file: KanBanFrontend/coverage
+          language: javascript
+          label: frontend-coverage
