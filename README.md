@@ -1,5 +1,20 @@
 # Day one Brainstorm
 
+## Run with Docker Compose
+
+Docker Compose runs the React frontend, ASP.NET Core API, and SQL Server database. A one-shot `db-init` service applies the schema from `KanbanBackend/KanbanBackend/Database/DatabaseSetup.sql` before the API starts.
+
+1. Copy `.env.example` to `.env` and set `MSSQL_SA_PASSWORD` to a strong password. The example value is for local development only.
+2. From the repository root, run:
+
+   ```powershell
+   docker compose up --build
+   ```
+
+3. Open `http://localhost:8080`. The frontend's `/api` requests are proxied to the backend. SQL Server is available on `localhost,1433`.
+
+The database data is stored in the `kanban-sql-data` Docker volume and persists when containers are recreated. To remove the database and its data, run `docker compose down --volumes`.
+
 ## TechStack
 Frontend: TypeScript, React
 Backend: AspNet Core Webservice C\#

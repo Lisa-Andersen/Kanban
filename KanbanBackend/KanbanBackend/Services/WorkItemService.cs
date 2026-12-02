@@ -18,7 +18,15 @@ public class WorkItemService : IWorkItemService
     {
         var workItems = await _repository.GetAllWorkItemsAsync();
 
-        return workItems.Select(MapToDto).ToList();
+        Console.WriteLine($"Service received: {workItems.Count}");  //TMP Code
+
+        var dtos = workItems.Select(MapToDto).ToList(); //TMP Code
+
+        Console.WriteLine($"Service returning: {dtos.Count}");  //TMP Code
+
+        return dtos;  //TMP Code
+
+        //return workItems.Select(MapToDto).ToList(); //Comment in again when needed
     }
 
     private static WorkItemDto MapToDto(WorkItem workItem)

@@ -45,6 +45,8 @@ public class WorkItemController : ControllerBase
     {
         var workItems = await _service.GetAllWorkItemsAsync();
 
+        Console.WriteLine($"Controller received: {workItems.Count}");  //TMP Code
+
         return Ok(workItems);
     }
 }
