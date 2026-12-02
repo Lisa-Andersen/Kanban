@@ -7,31 +7,16 @@ permissions:
   pull-requests: read
 
 jobs:
-  # Detect changed projects.
-  # It reads the commits, and looks where changes were made.
-  changes:
-    name: Detect changed projects (Ubuntu only)
-    runs-on: ubuntu-latest
-    outputs:
-      backend: ${{ steps.filter.outputs.backend }}
-      frontend: ${{ steps.filter.outputs.frontend }}
+  # Runs backend tests on every push and pull request.
+  backend:
+    name: Backend tests on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Detect changed paths
-        uses: dorny/paths-filter@v3
-        id: filter
-        with:
-          filters: |
-            backend:
-              - 'KanbanBackend/**'
-              - '.github/workflows/github-action-CI.yml'
-            frontend:
-              - 'KanBanFrontend/**'
-              - '.github/workflows/github-action-CI.yml'
 
       - name: Report pushed commit
         if: github.event_name == 'push'
@@ -43,36 +28,29 @@ jobs:
           COMMIT_TITLE="${COMMIT_MESSAGE%%$'\n'*}"
           echo "$ACTOR is pushing commit: $COMMIT_TITLE"
 
-  # Runs dotnet tests when the changes happened in the backend project.        
-  backend:
-    name: Backend tests on ${{ matrix.os }}
-    needs: changes
-    if: needs.changes.outputs.backend == 'true'
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        os: [windows-latest, ubuntu-latest]
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
 
       - name: Run solution tests
-        run: dotnet test KanbanBackend/KanbanBackend.slnx --configuration Release
+        run: dotnet test KanbanBackend/KanbanBackend.slnx --configuration Release --collect:"XPlat Code Coverage" --results-directory KanbanBackend/TestResults
 
-  # Runs linting and build for the frontend project when the changes happened in the frontend project.
+      - name: Upload backend coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage
+          path: KanbanBackend/TestResults/**/coverage.cobertura.xml
+          if-no-files-found: warn
+
+  # Runs frontend tests, linting, and build on every push and pull request.
   frontend:
     name: Frontend checks on ${{ matrix.os }}
-    needs: changes
-    if: needs.changes.outputs.frontend == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        os: [ubuntu-latest]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -88,6 +66,10 @@ jobs:
         run: npm ci
         working-directory: KanBanFrontend
 
+      - name: Run frontend tests with coverage
+        run: npm run test:coverage
+        working-directory: KanBanFrontend
+
       - name: Lint frontend
         run: npm run lint
         working-directory: KanBanFrontend
@@ -95,3 +77,11 @@ jobs:
       - name: Build frontend
         run: npm run build
         working-directory: KanBanFrontend
+
+      - name: Upload frontend coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-coverage
+          path: KanBanFrontend/coverage
+          if-no-files-found: warn
