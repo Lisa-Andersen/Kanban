@@ -53,9 +53,24 @@ public class WorkItemController : ControllerBase
     }
 
     [HttpPut("{id}/move")]
-    public IActionResult MoveWorkItem(int id)
+    public async Task<IActionResult> MoveWorkItem(
+    [FromRoute] int id,
+    [FromBody] WorkItemDto workItemDto)
     {
-        return StatusCode(501, "Not implemented yet");
+        try
+        {
+            bool moved = await _service.MoveWorkItemAsync(
+                id, workItemDto);
+
+            if (!moved)
+                return NotFound();
+
+            return NoContent();
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { Message = ex.Message });
+        }
     }
 
     [HttpDelete("{id}")]

@@ -127,32 +127,40 @@ public class WorkItemRepository : IWorkItemRepository
         try
         {
             const string sql = """
-            INSERT INTO dbo.WorkItems (
-                FeatureID,
-                Title,
-                Description,
-                StateID,
-                PriorityID,
-                Type,
-                EstimatedDays,
-                UserNote,
-                ParentWorkItemID,
-                OwnerID
-            )
-            OUTPUT INSERTED.WorkItemID
-            VALUES (
-                @FeatureID,
-                @Title,
-                @Description,
-                @StateID,
-                @PriorityID,
-                @Type,
-                @EstimatedDays,
-                @UserNote,
-                @ParentWorkItemID,
-                @OwnerID
-            );
-            """;
+                INSERT INTO dbo.WorkItems (
+                    FeatureID,
+                    Title,
+                    Description,
+                    StateID,
+                    PriorityID,
+                    Type,
+                    EstimatedDays,
+                    UserNote,
+                    ParentWorkItemID,
+                    OwnerID,
+                    SprintDone,
+                    SortOrder
+                )
+                OUTPUT INSERTED.WorkItemID
+                VALUES (
+                    @FeatureID,
+                    @Title,
+                    @Description,
+                    @StateID,
+                    @PriorityID,
+                    @Type,
+                    @EstimatedDays,
+                    @UserNote,
+                    @ParentWorkItemID,
+                    @OwnerID,
+                    @SprintDone,
+                    (
+                        SELECT ISNULL(MAX(SortOrder), -1) + 1
+                        FROM dbo.WorkItems WITH (UPDLOCK, HOLDLOCK)
+                        WHERE StateID = @StateID
+                    )
+                );
+                """;
 
             await using var command = new SqlCommand(sql, connection, transaction);
 
@@ -166,6 +174,13 @@ public class WorkItemRepository : IWorkItemRepository
             command.Parameters.AddWithValue("@UserNote", (object?)workItem.UserNote ?? DBNull.Value);
             command.Parameters.AddWithValue("@ParentWorkItemID", (object?)workItem.ParentWorkItemId ?? DBNull.Value);
             command.Parameters.AddWithValue("@OwnerID", (object?)workItem.OwnerId ?? DBNull.Value);
+
+            int? sprintDone = workItem.State == State.Done
+                ? await GetCurrentSprintAsync(connection, transaction)
+                : null;
+
+            command.Parameters.AddWithValue(
+                "@SprintDone", (object?)sprintDone ?? DBNull.Value);
 
             int workItemId = (int)(await command.ExecuteScalarAsync()
                 ?? throw new InvalidOperationException("Failed to create WorkItem."));
@@ -271,23 +286,181 @@ public class WorkItemRepository : IWorkItemRepository
         await using var connection = new SqlConnection(_connectionString);
         await connection.OpenAsync();
 
-        const string sql = """
-        DELETE FROM dbo.WorkItems
-        WHERE WorkItemID = @WorkItemID;
-        """;
+        using var transaction = connection.BeginTransaction();
 
-        await using var command = new SqlCommand(sql, connection);
+        try
+        {
+            const string sql = """
+            DECLARE @Deleted TABLE (
+                StateID INT,
+                SortOrder INT
+            );
 
-        command.Parameters.AddWithValue("@WorkItemID", id);
+            DELETE FROM dbo.WorkItems
+            OUTPUT DELETED.StateID, DELETED.SortOrder
+            INTO @Deleted
+            WHERE WorkItemID = @WorkItemID;
 
-        int affectedRows = await command.ExecuteNonQueryAsync();
+            IF NOT EXISTS (SELECT 1 FROM @Deleted)
+            BEGIN
+                SELECT CAST(0 AS BIT);
+                RETURN;
+            END;
 
-        return affectedRows > 0;
+            UPDATE w
+            SET SortOrder = w.SortOrder - 1
+            FROM dbo.WorkItems AS w
+            INNER JOIN @Deleted AS d
+                ON w.StateID = d.StateID
+            WHERE w.SortOrder > d.SortOrder;
+
+            SELECT CAST(1 AS BIT);
+            """;
+
+            await using var command = new SqlCommand(
+                sql, connection, transaction);
+
+            command.Parameters.AddWithValue("@WorkItemID", id);
+
+            bool deleted = (bool)(await command.ExecuteScalarAsync()
+                ?? throw new InvalidOperationException("Delete failed."));
+
+            await transaction.CommitAsync();
+
+            return deleted;
+        }
+        catch
+        {
+            await transaction.RollbackAsync();
+            throw;
+        }
     }
 
-    public Task<bool> MoveWorkItemAsync(int id, State state, int sortOrder)
+    public async Task<bool> MoveWorkItemAsync(
+    int id, State state, int sortOrder)
     {
-        throw new NotImplementedException();
+        await using var connection = new SqlConnection(_connectionString);
+        await connection.OpenAsync();
+
+        using var transaction = connection.BeginTransaction(
+            System.Data.IsolationLevel.Serializable);
+
+        try
+        {
+            const string sql = """
+            DECLARE @OldStateID INT;
+            DECLARE @OldSortOrder INT;
+            DECLARE @MaxSortOrder INT;
+
+            SELECT
+                @OldStateID = StateID,
+                @OldSortOrder = SortOrder
+            FROM dbo.WorkItems WITH (UPDLOCK, HOLDLOCK)
+            WHERE WorkItemID = @WorkItemID;
+
+            IF @OldStateID IS NULL
+            BEGIN
+                SELECT CAST(0 AS BIT);
+                RETURN;
+            END;
+
+            SELECT @MaxSortOrder = ISNULL(MAX(SortOrder), -1)
+            FROM dbo.WorkItems WITH (UPDLOCK, HOLDLOCK)
+            WHERE StateID = @StateID;
+
+            IF @OldStateID <> @StateID
+                SET @MaxSortOrder = @MaxSortOrder + 1;
+
+            IF @SortOrder < 0 OR @SortOrder > @MaxSortOrder
+                THROW 50001, 'Invalid SortOrder.', 1;
+
+            IF @OldStateID = @StateID
+            BEGIN
+                -- Moving upwards
+                IF @SortOrder < @OldSortOrder
+                BEGIN
+                    UPDATE dbo.WorkItems
+                    SET SortOrder = SortOrder + 1
+                    WHERE StateID = @StateID
+                        AND SortOrder >= @SortOrder
+                        AND SortOrder < @OldSortOrder;
+                END;
+
+                -- Moving downwards
+                ELSE IF @SortOrder > @OldSortOrder
+                BEGIN
+                    UPDATE dbo.WorkItems
+                    SET SortOrder = SortOrder - 1
+                    WHERE StateID = @StateID
+                        AND SortOrder > @OldSortOrder
+                        AND SortOrder <= @SortOrder;
+                END;
+            END;
+            ELSE
+            BEGIN
+                -- Close the gap in the original column
+                UPDATE dbo.WorkItems
+                SET SortOrder = SortOrder - 1
+                WHERE StateID = @OldStateID
+                    AND SortOrder > @OldSortOrder;
+
+                -- Make room in the destination column
+                UPDATE dbo.WorkItems
+                SET SortOrder = SortOrder + 1
+                WHERE StateID = @StateID
+                    AND SortOrder >= @SortOrder;
+            END;
+
+            UPDATE dbo.WorkItems
+            SET
+                StateID = @StateID,
+                SortOrder = @SortOrder,
+                SprintDone = CASE
+                    WHEN @OldStateID <> @DoneStateID
+                        AND @StateID = @DoneStateID
+                        THEN @CurrentSprint
+                    WHEN @StateID <> @DoneStateID
+                        THEN NULL
+                    ELSE SprintDone
+                END,
+                UpdatedAt = SYSUTCDATETIME()
+            WHERE WorkItemID = @WorkItemID;
+
+            SELECT CAST(1 AS BIT);
+            """;
+
+            await using var command = new SqlCommand(
+                sql, connection, transaction);
+
+            command.Parameters.AddWithValue("@WorkItemID", id);
+            command.Parameters.AddWithValue("@StateID", (int)state);
+            command.Parameters.AddWithValue("@SortOrder", sortOrder);
+            int currentSprint = await GetCurrentSprintAsync(
+                connection, transaction);
+
+            command.Parameters.AddWithValue(
+                "@CurrentSprint", currentSprint);
+
+            command.Parameters.AddWithValue(
+                "@DoneStateID", (int)State.Done);
+
+            bool moved = (bool)(await command.ExecuteScalarAsync()
+                ?? throw new InvalidOperationException("Move failed."));
+
+            await transaction.CommitAsync();
+
+            return moved;
+        }
+        catch (SqlException ex) when (ex.Number == 50001)
+        {
+            await transaction.RollbackAsync();
+            throw new ArgumentException("Invalid SortOrder.", ex);
+        }
+        catch
+        {
+            await transaction.RollbackAsync();
+            throw;
+        }
     }
 
     private async Task UpdateTasksAsync(
@@ -396,5 +569,39 @@ public class WorkItemRepository : IWorkItemRepository
 
             await command.ExecuteNonQueryAsync();
         }
+    }
+
+    private static async Task<int> GetCurrentSprintAsync(
+    SqlConnection connection,
+    SqlTransaction transaction)
+    {
+        const string sql = """
+        SELECT CAST(SettingValue AS DATE)
+        FROM dbo.Settings
+        WHERE SettingName = 'FirstSprintStart';
+        """;
+
+        await using var command = new SqlCommand(
+            sql, connection, transaction);
+
+        var result = await command.ExecuteScalarAsync();
+
+        if (result is not DateTime startDate)
+            throw new InvalidOperationException(
+                "FirstSprintStart setting is missing or invalid.");
+
+        var timeZone = TimeZoneInfo.FindSystemTimeZoneById(
+            "Europe/Copenhagen");
+
+        var today = TimeZoneInfo.ConvertTimeFromUtc(
+            DateTime.UtcNow, timeZone).Date;
+
+        int days = (today - startDate.Date).Days;
+
+        if (days < 0)
+            throw new InvalidOperationException(
+                "The first sprint has not started yet.");
+
+        return days / 7 + 1;
     }
 }

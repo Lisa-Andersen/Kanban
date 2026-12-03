@@ -29,6 +29,25 @@ public class WorkItemService : IWorkItemService
         //return workItems.Select(MapToDto).ToList(); //Comment in again when needed
     }
 
+    public async Task<bool> MoveWorkItemAsync(
+    int id, WorkItemDto workItemDto)
+    {
+        if (id <= 0)
+            throw new ArgumentException("Invalid WorkItem ID.");
+
+        if (!Enum.IsDefined(typeof(State), workItemDto.StateId))
+            throw new ArgumentException("Invalid state.");
+
+        if (workItemDto.SortOrder < 0)
+            throw new ArgumentException("Invalid SortOrder.");
+
+        return await _repository.MoveWorkItemAsync(
+            id,
+            (State)workItemDto.StateId,
+            workItemDto.SortOrder
+        );
+    }
+
     private static WorkItemDto MapToDto(WorkItem workItem)
     {
         return new WorkItemDto(

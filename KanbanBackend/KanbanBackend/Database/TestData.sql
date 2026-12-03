@@ -164,3 +164,22 @@ VALUES
 
 COMMIT TRANSACTION;
 GO
+
+;WITH OrderedWorkItems AS (
+    SELECT
+        WorkItemID,
+        SortOrder,
+        ROW_NUMBER() OVER (
+            PARTITION BY StateID
+            ORDER BY
+                SortOrder,
+                PriorityID,
+                FeatureID,
+                WorkItemID
+        ) - 1 AS NewSortOrder
+    FROM dbo.WorkItems
+)
+UPDATE OrderedWorkItems
+SET SortOrder = NewSortOrder
+WHERE SortOrder <> NewSortOrder;
+GO

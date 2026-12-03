@@ -11,4 +11,5 @@ public interface IWorkItemService
     Task<bool> UpdateWorkItemAsync(int id, WorkItemDto workItemDto);
 
     Task<bool> DeleteWorkItemAsync(int id);
+    Task<bool> MoveWorkItemAsync(int id, WorkItemDto workItemDto);
 }
