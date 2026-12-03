@@ -64,6 +64,13 @@
   border-color: #5b5bd6; 
 }
 
+.button.success
+{
+  color: #fff;
+  background: #27834a;
+  border-color: #27834a;
+}
+
 .button.secondary 
 { 
   color: #a33b50; 
@@ -88,6 +95,12 @@
 {
   background: #4c4cc4;
   border-color: #4c4cc4;
+}
+
+.button.success:hover:not(:disabled)
+{
+  background: #206b3c;
+  border-color: #206b3c;
 }
 
 .button.secondary:hover:not(:disabled)
@@ -466,6 +479,11 @@
   text-align: left; 
 }
 
+.users-modal
+{
+  width: min(760px, 100%);
+}
+
 .modal-header 
 { 
   display: flex; 
@@ -501,6 +519,113 @@
   color: #7c8494;
   font-size: 11px;
   font-weight: 500;
+}
+
+.form-error
+{
+  margin: 0;
+  color: #a33b50;
+  font-size: 13px;
+}
+
+.users-section
+{
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.users-section-header
+{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.users-section-header h3,
+.users-form-title
+{
+  margin: 0;
+  color: #252d3d;
+  font-size: 15px;
+}
+
+.users-form-title
+{
+  margin-bottom: 2px;
+}
+
+.users-list
+{
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 700px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.user-row
+{
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid #e6e9ef;
+  border-radius: 8px;
+  background: #fafbfe;
+}
+
+.user-row-main
+{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.user-summary
+{
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.user-row-actions
+{
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+}
+
+.user-row strong
+{
+  overflow-wrap: anywhere;
+  color: #252d3d;
+  font-size: 13px;
+}
+
+.user-row span,
+.users-empty
+{
+  color: #7c8494;
+  font-size: 12px;
+}
+
+.users-empty
+{
+  margin: 0;
+}
+
+.user-edit-form
+{
+  padding-top: 12px;
+  border-top: 1px solid #e6e9ef;
 }
 
 .modal input, .modal textarea, .modal select 

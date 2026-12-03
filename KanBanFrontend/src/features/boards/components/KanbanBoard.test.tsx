@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { KanbanBoard } from './KanbanBoard'
 import type { KanbanItem, UserStory } from '../../stories/types/story.types'
+import type { User } from '../../users/types/user.types'
 
 const items: KanbanItem[] = [
   {
@@ -39,6 +40,24 @@ describe('KanbanBoard', () => {
 
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(5)
     expect(screen.getByText('Unknown user story')).toBeInTheDocument()
+  })
+
+  it('shows the assigned user name on a story card', () => {
+    const story = { ...items[0], ownerId: 2 }
+    const users: User[] = [{ id: 2, name: 'Taylor', accessLevel: 3 }]
+
+    render(
+      <KanbanBoard
+        items={[story]}
+        users={users}
+        onMove={vi.fn()}
+        onEditStory={vi.fn()}
+        onToggleTask={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('Taylor')).toBeInTheDocument()
+    expect(screen.queryByText('User #2')).not.toBeInTheDocument()
   })
 
   it('moves the dragged card into the dropped column', () => {

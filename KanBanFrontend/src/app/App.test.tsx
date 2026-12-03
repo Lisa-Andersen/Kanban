@@ -106,6 +106,9 @@ describe('Kanban board', () => {
       if (String(input) === '/api/workitems' && init?.method === 'POST') {
         return new Response(JSON.stringify({ id: 9 }), { status: 201 })
       }
+      if (String(input) === '/api/users') {
+        return new Response(JSON.stringify([{ id: 7, name: 'Taylor', accessLevel: 3 }]), { status: 200 })
+      }
       return new Response(JSON.stringify([existingWorkItem]), { status: 200 })
     })
     vi.stubGlobal('fetch', fetchMock)
@@ -114,7 +117,7 @@ describe('Kanban board', () => {
     await user.click(await screen.findByRole('button', { name: 'New User Story' }))
     const dialog = screen.getByRole('dialog')
     const ownerSelect = within(dialog).getByLabelText('Owner ID (optional)')
-    expect(within(ownerSelect).getByRole('option', { name: 'User #7' })).toBeInTheDocument()
+    expect(within(ownerSelect).getByRole('option', { name: 'Taylor (User #7)' })).toBeInTheDocument()
     expect(within(ownerSelect).queryByRole('option', { name: 'User #99' })).not.toBeInTheDocument()
     await user.selectOptions(ownerSelect, '7')
     await user.type(within(dialog).getByLabelText('Title'), 'Owned story')
@@ -125,6 +128,206 @@ describe('Kanban board', () => {
       ([input, init]) => String(input) === '/api/workitems' && init?.method === 'POST',
     )
     expect(JSON.parse(String(createCall?.[1]?.body)).ownerId).toBe(7)
+  })
+
+  it('creates a user from the users modal and makes it available as a story owner', async () => {
+    const user = userEvent.setup()
+    const admin = { id: 1, name: 'Admin', accessLevel: 1 }
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === '/api/users' && !init?.method) {
+        return new Response(JSON.stringify([admin]), { status: 200 })
+      }
+      if (String(input) === '/api/users?actingUserId=1' && init?.method === 'POST') {
+        return new Response(JSON.stringify({ id: 12 }), { status: 201 })
+      }
+      if (String(input) === '/api/workitems' && init?.method === 'POST') {
+        return new Response(JSON.stringify({ id: 42 }), { status: 201 })
+      }
+      return new Response(JSON.stringify([]), { status: 200 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<App />)
+
+    await user.click(await screen.findByRole('button', { name: 'Users' }))
+    const userDialog = screen.getByRole('dialog')
+    await user.click(within(userDialog).getByRole('button', { name: 'Add User' }))
+    const createUserButton = within(userDialog).getByRole('button', { name: 'Create User' })
+    const cancelAddingButton = within(userDialog).getByRole('button', { name: 'Cancel adding' })
+    expect(cancelAddingButton.parentElement).toBe(createUserButton.parentElement)
+    await user.type(within(userDialog).getByLabelText('Name'), 'Taylor')
+    await user.click(createUserButton)
+
+    expect(await within(userDialog).findByText('Taylor')).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/users?actingUserId=1',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ id: 0, name: 'Taylor', accessLevel: 3 }),
+      }),
+    )
+
+    await user.click(within(userDialog).getByRole('button', { name: 'Close' }))
+    await user.click(screen.getByRole('button', { name: 'New User Story' }))
+    const storyDialog = screen.getByRole('dialog')
+    const ownerSelect = within(storyDialog).getByLabelText('Owner ID (optional)')
+    expect(within(ownerSelect).getByRole('option', { name: 'Taylor (User #12)' })).toBeInTheDocument()
+    await user.selectOptions(ownerSelect, '12')
+    await user.type(within(storyDialog).getByLabelText('Title'), 'Owned story')
+    await user.type(within(storyDialog).getByLabelText('Description'), 'Assigned to Taylor')
+    await user.click(within(storyDialog).getByRole('button', { name: 'Create User Story' }))
+
+    const storyCreateCall = fetchMock.mock.calls.find(
+      ([input, init]) => String(input) === '/api/workitems' && init?.method === 'POST',
+    )
+    expect(JSON.parse(String(storyCreateCall?.[1]?.body)).ownerId).toBe(12)
+  })
+
+  it('updates a user in the users modal and refreshes the assigned name', async () => {
+    const user = userEvent.setup()
+    const admin = { id: 1, name: 'Admin', accessLevel: 1 }
+    const existingUser = { id: 12, name: 'Taylor', accessLevel: 3 }
+    const story = {
+      id: 8,
+      featureId: null,
+      title: 'Owned story',
+      description: 'Assigned to Taylor',
+      stateId: 1,
+      state: 'Backlog',
+      priorityId: 3,
+      priority: 'Medium',
+      type: 'UserStory',
+      estimatedDays: 2,
+      userNote: null,
+      parentWorkItemId: null,
+      ownerId: 12,
+      sprintDone: null,
+      sortOrder: 0,
+      tasks: [],
+    }
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === '/api/users' && !init?.method) {
+        return new Response(JSON.stringify([admin, existingUser]), { status: 200 })
+      }
+      if (String(input) === '/api/workitems' && !init?.method) {
+        return new Response(JSON.stringify([story]), { status: 200 })
+      }
+      return new Response(null, { status: 204 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<App />)
+
+    expect(await screen.findByText('Taylor')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Users' }))
+    const usersDialog = screen.getByRole('dialog')
+    await user.click(within(usersDialog).getByRole('button', { name: 'Update Taylor' }))
+    await user.clear(within(usersDialog).getByRole('textbox', { name: 'Name for Taylor' }))
+    await user.type(within(usersDialog).getByRole('textbox', { name: 'Name for Taylor' }), 'Jordan')
+    await user.selectOptions(
+      within(usersDialog).getByLabelText('Access level for Taylor'),
+      '2',
+    )
+    await user.click(within(usersDialog).getByRole('button', { name: 'Save changes' }))
+
+    expect(await within(usersDialog).findByText('Jordan')).toBeInTheDocument()
+    const updatedCard = screen.getByRole('article', { name: 'Open Owned story for editing' })
+    expect(within(updatedCard).getByText('Jordan')).toBeInTheDocument()
+    expect(within(usersDialog).getByText('Leader · ID 12')).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/users/12?actingUserId=1',
+      expect.objectContaining({
+        method: 'PUT',
+        body: JSON.stringify({ id: 12, name: 'Jordan', accessLevel: 2 }),
+      }),
+    )
+  })
+
+  it('cancels user edits without sending an update', async () => {
+    const user = userEvent.setup()
+    const users = [
+      { id: 1, name: 'Admin', accessLevel: 1 },
+      { id: 12, name: 'Taylor', accessLevel: 3 },
+    ]
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === '/api/users' && !init?.method) {
+        return new Response(JSON.stringify(users), { status: 200 })
+      }
+      return new Response(JSON.stringify([]), { status: 200 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<App />)
+
+    await user.click(await screen.findByRole('button', { name: 'Users' }))
+    const usersDialog = screen.getByRole('dialog')
+    await user.click(within(usersDialog).getByRole('button', { name: 'Update Taylor' }))
+    const nameInput = within(usersDialog).getByRole('textbox', { name: 'Name for Taylor' })
+    await user.clear(nameInput)
+    await user.type(nameInput, 'Unsaved name')
+    await user.click(within(usersDialog).getByRole('button', { name: 'Cancel' }))
+
+    expect(within(usersDialog).getByText('Taylor')).toBeInTheDocument()
+    expect(within(usersDialog).queryByText('Unsaved name')).not.toBeInTheDocument()
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
+  })
+
+  it('lists users and deletes a user after confirmation, unassigning their work items', async () => {
+    const user = userEvent.setup()
+    const story = {
+      id: 8,
+      featureId: null,
+      title: 'Owned story',
+      description: 'Assigned to Taylor',
+      stateId: 1,
+      state: 'Backlog',
+      priorityId: 3,
+      priority: 'Medium',
+      type: 'UserStory',
+      estimatedDays: 2,
+      userNote: null,
+      parentWorkItemId: null,
+      ownerId: 12,
+      sprintDone: null,
+      sortOrder: 0,
+      tasks: [],
+    }
+    const users = [
+      { id: 1, name: 'Admin', accessLevel: 1 },
+      { id: 12, name: 'Taylor', accessLevel: 3 },
+    ]
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === '/api/users' && !init?.method) {
+        return new Response(JSON.stringify(users), { status: 200 })
+      }
+      if (String(input) === '/api/workitems' && !init?.method) {
+        return new Response(JSON.stringify([story]), { status: 200 })
+      }
+      if (String(input) === '/api/users/12?actingUserId=1' && init?.method === 'DELETE') {
+        return new Response(null, { status: 204 })
+      }
+      return new Response(JSON.stringify([]), { status: 200 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<App />)
+
+    expect(await screen.findByText('Taylor')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Users' }))
+    const usersDialog = screen.getByRole('dialog')
+    expect(within(usersDialog).getByText('Admin')).toBeInTheDocument()
+    expect(within(usersDialog).getByText('Taylor')).toBeInTheDocument()
+    expect(within(usersDialog).getByRole('button', { name: 'Delete Admin' })).toBeDisabled()
+    await user.click(within(usersDialog).getByRole('button', { name: 'Delete Taylor' }))
+
+    const confirmation = screen.getByRole('alertdialog')
+    expect(confirmation).toHaveTextContent(
+      'Any work items assigned to this user will become unassigned.',
+    )
+    await user.click(within(confirmation).getByRole('button', { name: 'Delete User' }))
+
+    expect(await screen.findByText('Unassigned')).toBeInTheDocument()
+    expect(within(usersDialog).queryByText('Taylor')).not.toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/users/12?actingUserId=1',
+      expect.objectContaining({ method: 'DELETE' }),
+    )
   })
 
   // Test to verify that a bug story can be created and linked to a user story
@@ -462,8 +665,6 @@ describe('Kanban board', () => {
 
     await user.click(screen.getByRole('button', { name: 'Load database work items' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Could not load database work items: Backend unavailable',
-    )
+    expect(await screen.findByText('Could not load database work items: Backend unavailable')).toHaveAttribute('role', 'alert')
   })
 })

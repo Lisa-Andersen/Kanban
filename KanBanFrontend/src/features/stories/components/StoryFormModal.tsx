@@ -2,6 +2,7 @@ import { useState, type ChangeEvent, type Dispatch, type FormEvent, type SetStat
 import type { KanbanItem } from '../types/story.types'
 import type { StoryDraft, StoryForm, StoryType } from '../types/storyForm.types'
 import type { ColumnId } from '../../boards/types/board.types'
+import type { User } from '../../users/types/user.types'
 
 interface StoryFormModalProps {
   form: Exclude<StoryForm, null>
@@ -11,6 +12,7 @@ interface StoryFormModalProps {
   editingStoryId: number | null
   editingItem: KanbanItem | null
   items: KanbanItem[]
+  users: User[]
   onDeleteItem: (item: KanbanItem) => Promise<boolean>
   onClose: () => void
   onSubmit: (event: FormEvent<HTMLFormElement>) => void
@@ -32,6 +34,7 @@ export function StoryFormModal({
   editingStoryId,
   editingItem,
   items,
+  users,
   onDeleteItem,
   onClose,
   onSubmit,
@@ -39,9 +42,6 @@ export function StoryFormModal({
   const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
-  const availableOwnerIds = [...new Set(
-    items.flatMap((item) => item.ownerId === null ? [] : [item.ownerId]),
-  )].sort((a, b) => a - b)
   const hasLinkedBugs = editingItem?.type === 'user-story' && items.some(
     (item) => item.type === 'bug' && item.relatedUserStoryId === editingItem.id,
   )
@@ -145,11 +145,11 @@ export function StoryFormModal({
                 onChange={(event) => setDraft({ ...draft, ownerId: event.target.value })}
               >
                 <option value="">Unassigned</option>
-                {availableOwnerIds.map((ownerId) => (
-                  <option key={ownerId} value={ownerId}>User #{ownerId}</option>
+                {users.map((user) => (
+                  <option key={user.id} value={user.id}>{user.name} (User #{user.id})</option>
                 ))}
               </select>
-              <small>Only IDs already assigned to work items are available.</small>
+              <small>Select a user to assign ownership, or leave the item unassigned.</small>
             </label>
             <label>
               Estimate
