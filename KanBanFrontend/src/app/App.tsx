@@ -125,7 +125,9 @@ function App() {
           draft={stories.draft}
           setDraft={stories.setDraft}
           editingStoryId={stories.editingStoryId}
+          editingItem={items.find((item) => item.id === stories.editingStoryId) ?? null}
           items={items}
+          onDeleteItem={stories.deleteItem}
           onClose={stories.closeForm}
           onSubmit={stories.submitStory}
         />

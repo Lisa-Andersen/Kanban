@@ -3,6 +3,7 @@ import type { BugUserStory, KanbanItem, UserStory } from '../types/story.types'
 
 const USER_STORIES_PATH = '/api/userstories'
 const BUG_USER_STORIES_PATH = '/api/buguserstories'
+const WORK_ITEMS_PATH = '/api/workitems'
 
 export const storyService = {
   async createUserStory(story: Omit<UserStory, 'id' | 'type'>): Promise<UserStory> {
@@ -22,11 +23,6 @@ export const storyService = {
   },
 
   async deleteItem(item: KanbanItem): Promise<void> {
-    const path =
-      item.type === 'bug'
-        ? `${BUG_USER_STORIES_PATH}/${item.id}`
-        : `${USER_STORIES_PATH}/${item.id}`
-
-    return api.delete(path)
+    return api.delete(`${WORK_ITEMS_PATH}/${item.id}`)
   },
 }

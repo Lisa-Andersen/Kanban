@@ -1,4 +1,4 @@
-import type { ChangeEvent, Dispatch, FormEvent, SetStateAction } from 'react'
+import { useState, type ChangeEvent, type Dispatch, type FormEvent, type SetStateAction } from 'react'
 import type { KanbanItem } from '../types/story.types'
 import type { StoryDraft, StoryForm, StoryType } from '../types/storyForm.types'
 import type { ColumnId } from '../../boards/types/board.types'
@@ -9,7 +9,9 @@ interface StoryFormModalProps {
   draft: StoryDraft
   setDraft: Dispatch<SetStateAction<StoryDraft>>
   editingStoryId: number | null
+  editingItem: KanbanItem | null
   items: KanbanItem[]
+  onDeleteItem: (item: KanbanItem) => Promise<void>
   onClose: () => void
   onSubmit: (event: FormEvent<HTMLFormElement>) => void
 }
@@ -28,10 +30,27 @@ export function StoryFormModal({
   draft,
   setDraft,
   editingStoryId,
+  editingItem,
   items,
+  onDeleteItem,
   onClose,
   onSubmit,
 }: StoryFormModalProps) {
+  const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
+
+  const confirmDelete = async () => {
+    if (!editingItem) return
+
+    setIsDeleting(true)
+    try {
+      await onDeleteItem(editingItem)
+      onClose()
+    } finally {
+      setIsDeleting(false)
+    }
+  }
+
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
       <section
@@ -127,15 +146,65 @@ export function StoryFormModal({
           </label>
 
           <div className="modal-actions">
-            <button className="button ghost" type="button" onClick={onClose}>Cancel</button>
-            <button className="button primary" type="submit">
-              {editingStoryId !== null
-                ? 'Save changes'
-                : form === 'bug' ? 'Create Bug User Story' : 'Create User Story'}
-            </button>
+            {editingItem && (
+              <button
+                className="button secondary delete-work-item"
+                type="button"
+                onClick={() => setShowDeleteConfirmation(true)}
+              >
+                Delete
+              </button>
+            )}
+            <div className="modal-actions-right">
+              <button className="button ghost" type="button" onClick={onClose}>Cancel</button>
+              <button className="button primary" type="submit">
+                {editingStoryId !== null
+                  ? 'Save changes'
+                  : form === 'bug' ? 'Create Bug User Story' : 'Create User Story'}
+              </button>
+            </div>
           </div>
         </form>
       </section>
+      {showDeleteConfirmation && editingItem && (
+        <div
+          className="confirmation-backdrop"
+          role="presentation"
+          onMouseDown={(event) => event.stopPropagation()}
+        >
+          <section
+            className="confirmation-modal"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-confirmation-title"
+            aria-describedby="delete-confirmation-description"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <h2 id="delete-confirmation-title">Confirm deletion</h2>
+            <p id="delete-confirmation-description">
+              Delete &quot;{editingItem.title}&quot;? This cannot be undone.
+            </p>
+            <div className="modal-actions">
+              <button
+                className="button ghost"
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setShowDeleteConfirmation(false)}
+              >
+                Cancel
+              </button>
+              <button
+                className="button danger"
+                type="button"
+                disabled={isDeleting}
+                onClick={confirmDelete}
+              >
+                {isDeleting ? 'Deleting...' : 'Delete'}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   )
 }

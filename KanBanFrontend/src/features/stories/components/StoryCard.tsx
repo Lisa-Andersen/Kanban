@@ -20,25 +20,30 @@ export function StoryCard({
     <article
       className={`card ${item.type === 'bug' ? 'bug-card' : ''}`}
       draggable
+      tabIndex={onEdit ? 0 : undefined}
+      aria-label={onEdit ? `Open ${item.title} for editing` : undefined}
       onDragStart={onDragStart}
+      onClick={(event) => {
+        if (
+          event.target instanceof Element &&
+          event.target.closest('button, input, select, textarea, label, a')
+        ) return
+        onEdit?.(item)
+      }}
+      onKeyDown={(event) => {
+        if (
+          event.target === event.currentTarget &&
+          (event.key === 'Enter' || event.key === ' ')
+        ) {
+          event.preventDefault()
+          onEdit?.(item)
+        }
+      }}
     >
       <div className="card-heading">
         <span className={`badge ${item.type}`}>
           {item.type === 'bug' ? 'BUG' : 'STORY'}
         </span>
-        <div className="card-heading-actions">
-          {onEdit && (
-            <button
-              className="edit-button"
-              type="button"
-              aria-label={`Edit ${item.title}`}
-              onClick={() => onEdit(item)}
-              draggable={false}
-            >
-              Edit
-            </button>
-          )}
-        </div>
       </div>
       <h3>{item.title}</h3>
       <p className="description">{item.description}</p>
