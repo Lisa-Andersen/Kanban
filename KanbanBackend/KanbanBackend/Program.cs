@@ -14,9 +14,11 @@ builder.Services.AddOpenApi();
 
 builder.Services.AddScoped<IKanbanStateRepository, KanbanStateRepository>();
 builder.Services.AddScoped<IWorkItemRepository, WorkItemRepository>();
+builder.Services.AddScoped<IUserRepository, UserRepository>();
 
 builder.Services.AddScoped<IKanbanStateService, KanbanStateService>();
 builder.Services.AddScoped<IWorkItemService, WorkItemService>();
+builder.Services.AddScoped<IUserService, UserService>();
 
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
