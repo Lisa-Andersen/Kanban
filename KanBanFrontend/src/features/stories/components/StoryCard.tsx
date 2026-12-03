@@ -4,6 +4,7 @@ import { TaskList } from '../../tasks/components/TaskList'
 
 interface StoryCardProps {
   item: KanbanItem
+  ownerName?: string
   relatedTitle?: string
   onDragStart: () => void
   onDragOver: (event: DragEvent<HTMLElement>) => void
@@ -16,6 +17,7 @@ interface StoryCardProps {
 
 export function StoryCard({
   item,
+  ownerName,
   relatedTitle,
   onDragStart,
   onDragOver,
@@ -25,7 +27,9 @@ export function StoryCard({
   onEdit,
   onToggleTask,
 }: StoryCardProps) {
-  const ownerLabel = item.ownerId === null ? 'Unassigned' : `User #${item.ownerId}`
+  const ownerLabel = item.ownerId === null
+    ? 'Unassigned'
+    : ownerName ?? `User #${item.ownerId}`
 
   return (
     <article

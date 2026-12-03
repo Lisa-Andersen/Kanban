@@ -4,6 +4,7 @@ import type { BugUserStory, KanbanItem, UserStory } from '../types/story.types'
 import type { StoryDraft, StoryForm, StoryType } from '../types/storyForm.types'
 import type { ColumnId } from '../../boards/types/board.types'
 import { createTasks } from '../../tasks/utils/taskUtils'
+import type { User } from '../../users/types/user.types'
 
 const emptyDraft: StoryDraft = {
   title: '',
@@ -50,6 +51,7 @@ export function useStories(
   items: KanbanItem[],
   setItems: Dispatch<SetStateAction<KanbanItem[]>>,
   setBackendMessage: (message: string) => void,
+  users: User[],
 ) {
   const [form, setForm] = useState<StoryForm>(null)
   const [draft, setDraft] = useState<StoryDraft>(emptyDraft)
@@ -106,7 +108,7 @@ export function useStories(
     if (
       !draft.title.trim() ||
       !draft.description.trim() ||
-      (ownerId !== null && !items.some((item) => item.ownerId === ownerId)) ||
+      (ownerId !== null && !users.some((user) => user.id === ownerId)) ||
       (form === 'bug' && relatedUserStoryId === null)
     ) return
 

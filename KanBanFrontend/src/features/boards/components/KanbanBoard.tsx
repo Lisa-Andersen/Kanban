@@ -2,6 +2,7 @@ import { useState, type DragEvent } from 'react'
 import type { KanbanItem } from '../../stories/types/story.types'
 import { StoryCard } from '../../stories/components/StoryCard'
 import type { ColumnId } from '../types/board.types'
+import type { User } from '../../users/types/user.types'
 
 const columns: { id: ColumnId; title: string }[] = [
   { id: 'backlog', title: 'Backlog' },
@@ -16,6 +17,7 @@ interface KanbanBoardProps {
   onMove: (itemId: number, columnId: ColumnId, sortOrder: number) => void
   onEditStory: (story: KanbanItem) => void
   onToggleTask: (taskId: number) => void
+  users?: User[]
 }
 
 export function KanbanBoard({
@@ -23,6 +25,7 @@ export function KanbanBoard({
   onMove,
   onEditStory,
   onToggleTask,
+  users = [],
 }: KanbanBoardProps) {
   const [draggedId, setDraggedId] = useState<number | null>(null)
   const [dropPosition, setDropPosition] = useState<{
@@ -106,6 +109,7 @@ export function KanbanBoard({
                 <StoryCard
                   item={item}
                   key={item.id}
+                  ownerName={users.find((user) => user.id === item.ownerId)?.name}
                   relatedTitle={
                     item.type === 'bug' && item.relatedUserStoryId !== null
                       ? relatedTitle(item.relatedUserStoryId)
