@@ -59,12 +59,24 @@ GO
 -- Users
 IF OBJECT_ID('dbo.Users', 'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.Users
+    CREATE TABLE dbo.Users 
     (
         UserID INT IDENTITY(1,1) PRIMARY KEY,
         Name NVARCHAR(100) NOT NULL,
-        AccessLevel INT NOT NULL DEFAULT 0
+        AccessLevel INT NOT NULL DEFAULT 3,
+        CHECK (AccessLevel IN (1, 2, 3))
     );
+END
+GO
+
+IF NOT EXISTS (
+    SELECT 1
+    FROM dbo.Users
+    WHERE AccessLevel = 1
+)
+BEGIN
+    INSERT INTO dbo.Users (Name, AccessLevel)
+    VALUES ('Admin', 1);
 END
 GO
 
