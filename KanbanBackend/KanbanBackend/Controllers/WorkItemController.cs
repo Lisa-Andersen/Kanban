@@ -17,27 +17,78 @@ public class WorkItemController : ControllerBase
     }
 
     [HttpPost]
-    public IActionResult NewUserStory()
+    public async Task<IActionResult> CreateWorkItem(
+    [FromBody] WorkItemDto workItemDto)
     {
-        return StatusCode(501, "Not implemented yet");
+        try
+        {
+            int workItemId = await _service.CreateWorkItemAsync(workItemDto);
+
+            return StatusCode(201, new { Id = workItemId });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { Message = ex.Message });
+        }
     }
 
     [HttpPut("{id}")]
-    public IActionResult UpdateUserStory(int id)
+    public async Task<IActionResult> UpdateWorkItem(
+    [FromRoute] int id,
+    [FromBody] WorkItemDto workItemDto)
     {
-        return StatusCode(501, "Not implemented yet");
+        try
+        {
+            bool updated = await _service.UpdateWorkItemAsync(id, workItemDto);
+
+            if (!updated)
+                return NotFound();
+
+            return NoContent();
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { Message = ex.Message });
+        }
     }
 
     [HttpPut("{id}/move")]
-    public IActionResult MoveUserStory(int id)
+    public async Task<IActionResult> MoveWorkItem(
+    [FromRoute] int id,
+    [FromBody] WorkItemDto workItemDto)
     {
-        return StatusCode(501, "Not implemented yet");
+        try
+        {
+            bool moved = await _service.MoveWorkItemAsync(
+                id, workItemDto);
+
+            if (!moved)
+                return NotFound();
+
+            return NoContent();
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { Message = ex.Message });
+        }
     }
 
     [HttpDelete("{id}")]
-    public IActionResult DeleteUserStory(int id)
+    public async Task<IActionResult> DeleteWorkItem([FromRoute] int id)
     {
-        return StatusCode(501, "Not implemented yet");
+        try
+        {
+            bool deleted = await _service.DeleteWorkItemAsync(id);
+
+            if (!deleted)
+                return NotFound();
+
+            return NoContent();
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { Message = ex.Message });
+        }
     }
 
     [HttpGet]

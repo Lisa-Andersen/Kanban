@@ -165,3 +165,42 @@ WHERE NOT EXISTS
     WHERE p.PriorityID = v.PriorityID
 );
 GO
+
+IF OBJECT_ID('dbo.Settings', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.Settings (
+        SettingName NVARCHAR(100) PRIMARY KEY,
+        SettingValue NVARCHAR(200) NOT NULL
+    );
+END
+GO
+
+IF NOT EXISTS (
+    SELECT 1
+    FROM dbo.Settings
+    WHERE SettingName = 'FirstSprintStart'
+)
+BEGIN
+    INSERT INTO dbo.Settings (SettingName, SettingValue)
+    VALUES ('FirstSprintStart', '2026-11-16');
+END
+GO
+
+;WITH OrderedWorkItems AS (
+    SELECT
+        WorkItemID,
+        SortOrder,
+        ROW_NUMBER() OVER (
+            PARTITION BY StateID
+            ORDER BY
+                SortOrder,
+                PriorityID,
+                FeatureID,
+                WorkItemID
+        ) - 1 AS NewSortOrder
+    FROM dbo.WorkItems
+)
+UPDATE OrderedWorkItems
+SET SortOrder = NewSortOrder
+WHERE SortOrder <> NewSortOrder;
+GO
