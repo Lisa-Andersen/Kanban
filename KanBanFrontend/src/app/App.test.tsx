@@ -44,7 +44,6 @@ describe('Kanban board', () => {
     await user.type(within(dialog).getByLabelText('Title'), 'Payment flow')
     await user.type(within(dialog).getByLabelText('Description'), 'A user can complete a payment')
     await user.type(within(dialog).getByLabelText('Tasks (one per line)'), 'Add button')
-    await user.type(within(dialog).getByLabelText('Responsible'), 'Freja')
     await user.clear(within(dialog).getByLabelText('Estimate'))
     await user.type(within(dialog).getByLabelText('Estimate'), '8')
     await user.click(within(dialog).getByRole('button', { name: 'Create User Story' }))
@@ -56,11 +55,8 @@ describe('Kanban board', () => {
   it('creates a user story through the backend when the request succeeds', async () => {
     const user = userEvent.setup()
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      if (String(input) === '/api/userstories' && init?.method === 'POST') {
-        const story = JSON.parse(String(init.body))
-        return new Response(JSON.stringify({ ...story, id: 42, type: 'user-story' }), {
-          status: 201,
-        })
+      if (String(input) === '/api/workitems' && init?.method === 'POST') {
+        return new Response(JSON.stringify({ id: 42 }), { status: 201 })
       }
 
       return new Response(JSON.stringify([]), { status: 200 })
@@ -72,15 +68,63 @@ describe('Kanban board', () => {
     const dialog = screen.getByRole('dialog')
     await user.type(within(dialog).getByLabelText('Title'), 'Backend story')
     await user.type(within(dialog).getByLabelText('Description'), 'Saved remotely')
-    await user.type(within(dialog).getByLabelText('Responsible'), 'Freja')
     await user.click(within(dialog).getByRole('button', { name: 'Create User Story' }))
 
     expect(await screen.findByText('Backend story')).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/userstories',
+      '/api/workitems',
       expect.objectContaining({ method: 'POST' }),
     )
+    const createCall = fetchMock.mock.calls.find(
+      ([input, init]) => String(input) === '/api/workitems' && init?.method === 'POST',
+    )
+    expect(JSON.parse(String(createCall?.[1]?.body)).ownerId).toBeNull()
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('only offers owner IDs already present on loaded work items', async () => {
+    const user = userEvent.setup()
+    const existingWorkItem = {
+      id: 8,
+      featureId: null,
+      title: 'Existing story',
+      description: 'Existing description',
+      stateId: 1,
+      state: 'Backlog',
+      priorityId: 3,
+      priority: 'Medium',
+      type: 'UserStory',
+      estimatedDays: 2,
+      userNote: null,
+      parentWorkItemId: null,
+      ownerId: 7,
+      sprintDone: null,
+      sortOrder: 0,
+      tasks: [],
+    }
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === '/api/workitems' && init?.method === 'POST') {
+        return new Response(JSON.stringify({ id: 9 }), { status: 201 })
+      }
+      return new Response(JSON.stringify([existingWorkItem]), { status: 200 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<App />)
+
+    await user.click(await screen.findByRole('button', { name: 'New User Story' }))
+    const dialog = screen.getByRole('dialog')
+    const ownerSelect = within(dialog).getByLabelText('Owner ID (optional)')
+    expect(within(ownerSelect).getByRole('option', { name: 'User #7' })).toBeInTheDocument()
+    expect(within(ownerSelect).queryByRole('option', { name: 'User #99' })).not.toBeInTheDocument()
+    await user.selectOptions(ownerSelect, '7')
+    await user.type(within(dialog).getByLabelText('Title'), 'Owned story')
+    await user.type(within(dialog).getByLabelText('Description'), 'Assigned using a known owner')
+    await user.click(within(dialog).getByRole('button', { name: 'Create User Story' }))
+
+    const createCall = fetchMock.mock.calls.find(
+      ([input, init]) => String(input) === '/api/workitems' && init?.method === 'POST',
+    )
+    expect(JSON.parse(String(createCall?.[1]?.body)).ownerId).toBe(7)
   })
 
   // Test to verify that a bug story can be created and linked to a user story
@@ -95,7 +139,6 @@ describe('Kanban board', () => {
     expect(within(dialog).getByLabelText('Related user story')).toBeInTheDocument()
     await user.type(within(dialog).getByLabelText('Title'), 'Login fails')
     await user.type(within(dialog).getByLabelText('Description'), 'Login returns an error')
-    await user.type(within(dialog).getByLabelText('Responsible'), 'Mads')
     await user.click(within(dialog).getByRole('button', { name: 'Create Bug User Story' }))
 
     expect(await screen.findByText('Login fails')).toBeInTheDocument()
@@ -131,6 +174,53 @@ describe('Kanban board', () => {
     expect(await screen.findByText('User creation updated')).toBeInTheDocument()
   })
 
+  it('lets an item with no estimate be edited without assigning one', async () => {
+    const user = userEvent.setup()
+    const workItem = {
+      id: 17,
+      featureId: null,
+      title: 'Unestimated story',
+      description: 'No estimate assigned',
+      stateId: 1,
+      state: 'Backlog',
+      priorityId: 3,
+      priority: 'Medium',
+      type: 'UserStory',
+      estimatedDays: null,
+      userNote: null,
+      parentWorkItemId: null,
+      ownerId: null,
+      sprintDone: null,
+      sortOrder: 0,
+      tasks: [],
+    }
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === '/api/workitems' && !init?.method) {
+        return new Response(JSON.stringify([workItem]), { status: 200 })
+      }
+      return new Response(null, { status: 204 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<App />)
+
+    await user.click(await screen.findByRole('article', { name: 'Open Unestimated story for editing' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByLabelText('Estimate')).toHaveValue(null)
+    await user.clear(within(dialog).getByLabelText('Title'))
+    await user.type(within(dialog).getByLabelText('Title'), 'Still unestimated')
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+
+    expect(await screen.findByText('Still unestimated')).toBeInTheDocument()
+    const updateCall = fetchMock.mock.calls.find(
+      ([input, init]) => String(input) === '/api/workitems/17' && init?.method === 'PUT',
+    )
+    expect(updateCall).toBeDefined()
+    expect(JSON.parse(String(updateCall?.[1]?.body))).toMatchObject({
+      title: 'Still unestimated',
+      estimatedDays: null,
+    })
+  })
+
   // Test to verify that duplicate task keys are not created when a task title is repeated
   it('does not create duplicate task keys when a task title is repeated', async () => {
     const user = userEvent.setup()
@@ -142,7 +232,6 @@ describe('Kanban board', () => {
     await user.type(within(dialog).getByLabelText('Title'), 'Story with repeated tasks')
     await user.type(within(dialog).getByLabelText('Description'), 'Description')
     await user.type(within(dialog).getByLabelText('Tasks (one per line)'), 'Same task\nSame task')
-    await user.type(within(dialog).getByLabelText('Responsible'), 'Anna')
     await user.click(within(dialog).getByRole('button', { name: 'Create User Story' }))
 
     expect(await screen.findAllByText('Same task')).toHaveLength(1)
@@ -181,7 +270,7 @@ describe('Kanban board', () => {
     )
     await user.click(within(confirmation).getByRole('button', { name: 'Delete' }))
 
-    expect(await screen.findByText('The card was deleted locally because the backend could not delete it.')).toBeInTheDocument()
+    expect(await screen.findByText(/Could not delete the work item from the backend/)).toBeInTheDocument()
     expect(screen.queryByText('Create a new user')).not.toBeInTheDocument()
     expect(screen.queryByRole('checkbox', { name: 'Add validation' })).not.toBeInTheDocument()
     expect(fetch).toHaveBeenCalledWith('/api/workitems/1', expect.objectContaining({
@@ -199,12 +288,30 @@ describe('Kanban board', () => {
     const confirmation = screen.getByRole('alertdialog')
     await user.click(within(confirmation).getByRole('button', { name: 'Delete' }))
 
-    expect(await screen.findByText('The card was deleted locally because the backend could not delete it.')).toBeInTheDocument()
+    expect(await screen.findByText(/Could not delete the work item from the backend/)).toBeInTheDocument()
     expect(screen.queryByText('Card disappears after refresh')).not.toBeInTheDocument()
     expect(screen.getByText('Filter Kanban cards')).toBeInTheDocument()
     expect(fetch).toHaveBeenCalledWith('/api/workitems/3', expect.objectContaining({
       method: 'DELETE',
     }))
+  })
+
+  it('prevents deleting a user story while a bug is linked to it', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(await screen.findByRole('article', { name: 'Open Filter Kanban cards for editing' }))
+    const editDialog = screen.getByRole('dialog')
+    await user.click(within(editDialog).getByRole('button', { name: 'Delete' }))
+
+    const confirmation = screen.getByRole('alertdialog')
+    expect(within(confirmation).getByRole('alert')).toHaveTextContent(
+      'Delete the linked Bug User Stories before deleting this User Story.',
+    )
+    expect(within(confirmation).getByRole('button', { name: 'Delete' })).toBeDisabled()
+    expect(vi.mocked(fetch).mock.calls.some(([input, options]) =>
+      input === '/api/workitems/2' && options?.method === 'DELETE',
+    )).toBe(false)
   })
 
   it('leaves a work item unchanged when deletion is cancelled', async () => {
@@ -220,17 +327,35 @@ describe('Kanban board', () => {
     expect(screen.getByText('Create a new user')).toBeInTheDocument()
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    expect(screen.queryByText('The card was deleted locally because the backend could not delete it.')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Could not delete the work item from the backend/)).not.toBeInTheDocument()
     expect(vi.mocked(fetch).mock.calls.some(([, options]) => options?.method === 'DELETE')).toBe(false)
   })
 
   it('moves a story by dropping it into another column', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockImplementation(() =>
-        Promise.resolve(new Response(JSON.stringify([]), { status: 200 })),
-      ),
-    )
+    const initialWorkItem = {
+      id: 1,
+      featureId: null,
+      title: 'Create a new user',
+      description: 'As a user, I want to create an account so I can save my boards.',
+      stateId: 1,
+      state: 'Backlog',
+      priorityId: 3,
+      priority: 'Medium',
+      type: 'UserStory',
+      estimatedDays: 5,
+      userNote: null,
+      parentWorkItemId: null,
+      ownerId: null,
+      sprintDone: null,
+      sortOrder: 0,
+      tasks: [],
+    }
+    vi.stubGlobal('fetch', vi.fn().mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === '/api/workitems' && init?.method === 'GET') {
+        return Promise.resolve(new Response(JSON.stringify([initialWorkItem]), { status: 200 }))
+      }
+      return Promise.resolve(new Response(null, { status: 204 }))
+    }))
     render(<App />)
 
     const cardTitle = await screen.findByText('Create a new user')
@@ -246,6 +371,10 @@ describe('Kanban board', () => {
     fireEvent.drop(doneColumnElement)
 
     expect(within(doneColumnElement).getByText('Create a new user')).toBeInTheDocument()
+    expect(fetch).toHaveBeenCalledWith('/api/workitems/1/move', expect.objectContaining({
+      method: 'PUT',
+      body: expect.stringContaining('"sortOrder":0'),
+    }))
   })
 
   it('lets the user dismiss the backend notice', async () => {
@@ -253,7 +382,7 @@ describe('Kanban board', () => {
     render(<App />)
 
     expect(await screen.findByRole('status')).toHaveTextContent(
-      'Some backend endpoints are still not implemented yet. Showing demo data locally.',
+      'Could not load work items from the backend (Backend unavailable). Showing demo data locally.',
     )
     await user.click(screen.getByRole('button', { name: 'Dismiss message' }))
 

@@ -27,13 +27,13 @@ describe('useBoard', () => {
     expect(result.current.backendMessage).toBeNull()
   })
 
-  it('keeps demo items when the backend returns no items', async () => {
+  it('shows an empty board when the backend has no work items', async () => {
     vi.mocked(boardService.getItems).mockResolvedValue([])
 
     const { result } = renderHook(() => useBoard())
 
     await waitFor(() => expect(result.current.loading).toBe(false))
-    expect(result.current.items).toEqual(initialItems)
+    expect(result.current.items).toEqual([])
   })
 
   it('shows a backend notice and retains demo items when loading fails', async () => {
@@ -44,7 +44,7 @@ describe('useBoard', () => {
     await waitFor(() => expect(result.current.loading).toBe(false))
     expect(result.current.items).toEqual(initialItems)
     expect(result.current.backendMessage).toBe(
-      'Some backend endpoints are still not implemented yet. Showing demo data locally.',
+      'Could not load work items from the backend (Unavailable). Showing demo data locally.',
     )
   })
 
@@ -56,14 +56,31 @@ describe('useBoard', () => {
     await waitFor(() => expect(result.current.loading).toBe(false))
 
     await act(async () => {
-      await result.current.moveItem(initialItems[0].id, 'done')
+      await result.current.moveItem(initialItems[0].id, 'done', 0)
     })
 
     expect(result.current.items[0].columnId).toBe('done')
-    expect(boardService.updateColumn).toHaveBeenCalledWith(initialItems[0], 'done')
+    expect(boardService.updateColumn).toHaveBeenCalledWith(initialItems[0], 'done', 0)
     expect(result.current.backendMessage).toBe(
-      'The column change was saved locally. The backend is unavailable.',
+      'Could not save the column change to the backend (Unavailable); the change remains local.',
     )
+  })
+
+  it('reorders work items within a column and saves the new sort order', async () => {
+    const first = { ...initialItems[0], sortOrder: 0 }
+    const second = { ...initialItems[0], id: 20, title: 'Second story', sortOrder: 1 }
+    vi.mocked(boardService.getItems).mockResolvedValue([first, second])
+
+    const { result } = renderHook(() => useBoard())
+    await waitFor(() => expect(result.current.loading).toBe(false))
+
+    await act(async () => {
+      await result.current.moveItem(second.id, 'backlog', 0)
+    })
+
+    expect(result.current.items.map((item) => item.id)).toEqual([second.id, first.id])
+    expect(result.current.items.map((item) => item.sortOrder)).toEqual([0, 1])
+    expect(boardService.updateColumn).toHaveBeenCalledWith(second, 'backlog', 0)
   })
 
   it('does not send a move for a missing item or its current column', async () => {
@@ -73,8 +90,8 @@ describe('useBoard', () => {
     await waitFor(() => expect(result.current.loading).toBe(false))
 
     await act(async () => {
-      await result.current.moveItem(999, 'done')
-      await result.current.moveItem(initialItems[0].id, initialItems[0].columnId)
+      await result.current.moveItem(999, 'done', 0)
+      await result.current.moveItem(initialItems[0].id, initialItems[0].columnId, 0)
     })
 
     expect(boardService.updateColumn).not.toHaveBeenCalled()

@@ -1,102 +1,146 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { storyService } from './storyService'
 import type { BugUserStory, UserStory } from '../types/story.types'
+import { mapKanbanItemToWorkItemDto } from './storyItemMapper'
 
 afterEach(() => {
   vi.unstubAllGlobals()
 })
 
 describe('storyService', () => {
-  it('creates a user story with the current endpoint and payload', async () => {
-    const story = {
+  it('creates a user story through the work-items endpoint', async () => {
+    const story: Omit<UserStory, 'id'> = {
+      type: 'user-story',
       title: 'New story',
       description: 'A description',
-      tasks: [],
-      responsible: 'Anna',
+      tasks: [{ id: -1, title: 'First task', completed: false }],
+      ownerId: 7,
       estimation: 3,
-      columnId: 'backlog' as const,
+      columnId: 'backlog',
     }
-    const response = { ...story, id: 1, type: 'user-story' as const }
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(response)))
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ id: 12 }), { status: 201 }),
+    )
     vi.stubGlobal('fetch', fetchMock)
 
-    await expect(storyService.createUserStory(story)).resolves.toEqual(response)
-    expect(fetchMock).toHaveBeenCalledWith('/api/userstories', expect.objectContaining({
+    await expect(storyService.createUserStory(story)).resolves.toEqual({ ...story, id: 12 })
+    expect(fetchMock).toHaveBeenCalledWith('/api/workitems', expect.objectContaining({
       method: 'POST',
-      body: JSON.stringify(story),
+      body: JSON.stringify(mapKanbanItemToWorkItemDto({ ...story, id: 0 })),
     }))
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({
+      type: 'UserStory',
+      stateId: 1,
+      ownerId: 7,
+      tasks: [{ id: 0, title: 'First task', done: false }],
+    })
   })
 
-  it('creates a bug story with its related story ID', async () => {
-    const bug = {
+  it('creates a bug with its parent work item ID', async () => {
+    const bug: Omit<BugUserStory, 'id'> = {
+      type: 'bug',
       title: 'A bug',
       description: 'A description',
-      responsible: 'Mikkel',
+      ownerId: null,
       estimation: 1,
       relatedUserStoryId: 1,
-      columnId: 'todo' as const,
+      columnId: 'todo',
     }
-    const response = { ...bug, id: 2, type: 'bug' as const }
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(response)))
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ id: 13 }), { status: 201 }),
+    )
     vi.stubGlobal('fetch', fetchMock)
 
-    await expect(storyService.createBugStory(bug)).resolves.toEqual(response)
-    expect(fetchMock).toHaveBeenCalledWith('/api/buguserstories', expect.objectContaining({
+    await expect(storyService.createBugStory(bug)).resolves.toEqual({ ...bug, id: 13 })
+    expect(fetchMock).toHaveBeenCalledWith('/api/workitems', expect.objectContaining({
       method: 'POST',
-      body: JSON.stringify(bug),
+      body: JSON.stringify(mapKanbanItemToWorkItemDto({ ...bug, id: 0 })),
     }))
-  })
-
-  it('updates a user story with PUT', async () => {
-    const story: UserStory = {
-      id: 1,
-      type: 'user-story',
-      title: 'Updated',
-      description: 'Details',
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({
+      type: 'Bug',
+      parentWorkItemId: 1,
       tasks: [],
-      responsible: 'Anna',
-      estimation: 5,
-      columnId: 'done',
-    }
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(story)))
-    vi.stubGlobal('fetch', fetchMock)
-
-    await expect(storyService.updateUserStory(story)).resolves.toEqual(story)
-    expect(fetchMock).toHaveBeenCalledWith('/api/userstories/1', expect.objectContaining({
-      method: 'PUT',
-      body: JSON.stringify(story),
-    }))
-  })
-
-  it('updates a bug story with PUT', async () => {
-    const bug: BugUserStory = {
-      id: 2,
-      type: 'bug',
-      title: 'Updated bug',
-      description: 'Updated details',
-      responsible: 'Mikkel',
-      estimation: 2,
-      relatedUserStoryId: 1,
-      columnId: 'done',
-    }
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(bug)))
-    vi.stubGlobal('fetch', fetchMock)
-
-    await expect(storyService.updateBugStory(bug)).resolves.toEqual(bug)
-    expect(fetchMock).toHaveBeenCalledWith('/api/buguserstories/2', expect.objectContaining({
-      method: 'PUT',
-      body: JSON.stringify(bug),
-    }))
+    })
   })
 
   it.each([
-    [{ id: 1, type: 'user-story', title: 'Story', description: '', tasks: [], responsible: '', estimation: 1, columnId: 'backlog' } as UserStory, '/api/workitems/1'],
-    [{ id: 2, type: 'bug', title: 'Bug', description: '', responsible: '', estimation: 1, relatedUserStoryId: 1, columnId: 'backlog' } as BugUserStory, '/api/workitems/2'],
-  ])('deletes an item using the shared work-items endpoint', async (item, path) => {
+    {
+      item: {
+        id: 1,
+        type: 'user-story',
+        title: 'Updated',
+        description: 'Details',
+        tasks: [{ id: 10, title: 'Task', completed: true }],
+        ownerId: 4,
+        estimation: 5,
+        columnId: 'done',
+      } as UserStory,
+    },
+    {
+      item: {
+        id: 2,
+        type: 'bug',
+        title: 'Updated bug',
+        description: 'Updated details',
+        ownerId: null,
+        estimation: 2,
+        relatedUserStoryId: 1,
+        columnId: 'done',
+      } as BugUserStory,
+    },
+  ])('updates a work item using PUT and accepts a no-content response', async ({ item }) => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const update = item.type === 'user-story'
+      ? storyService.updateUserStory(item)
+      : storyService.updateBugStory(item)
+
+    await expect(update).resolves.toBeUndefined()
+    expect(fetchMock).toHaveBeenCalledWith(`/api/workitems/${item.id}`, expect.objectContaining({
+      method: 'PUT',
+      body: JSON.stringify(mapKanbanItemToWorkItemDto(item)),
+    }))
+  })
+
+  it('deletes either item type through the shared work-items endpoint', async () => {
+    const item: UserStory = {
+      id: 8,
+      type: 'user-story',
+      title: 'Story',
+      description: '',
+      tasks: [],
+      ownerId: null,
+      estimation: 1,
+      columnId: 'backlog',
+    }
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }))
     vi.stubGlobal('fetch', fetchMock)
 
     await expect(storyService.deleteItem(item)).resolves.toBeUndefined()
-    expect(fetchMock).toHaveBeenCalledWith(path, expect.objectContaining({ method: 'DELETE' }))
+    expect(fetchMock).toHaveBeenCalledWith('/api/workitems/8', expect.objectContaining({
+      method: 'DELETE',
+    }))
+  })
+
+  it('moves an item with the requested state and sort order', async () => {
+    const item: UserStory = {
+      id: 4,
+      type: 'user-story',
+      title: 'Story',
+      description: 'Details',
+      tasks: [],
+      ownerId: null,
+      estimation: 1,
+      columnId: 'backlog',
+    }
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(storyService.moveItem(item, 'qa-test', 2)).resolves.toBeUndefined()
+    expect(fetchMock).toHaveBeenCalledWith('/api/workitems/4/move', expect.objectContaining({
+      method: 'PUT',
+      body: JSON.stringify(mapKanbanItemToWorkItemDto(item, 'qa-test', 2)),
+    }))
   })
 })

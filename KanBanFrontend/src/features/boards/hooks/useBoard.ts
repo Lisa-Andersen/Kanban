@@ -4,6 +4,8 @@ import { initialItems } from '../boardData'
 import type { KanbanItem } from '../../stories/types/story.types'
 import type { ColumnId } from '../types/board.types'
 
+const columnOrder: ColumnId[] = ['backlog', 'todo', 'in-progress', 'qa-test', 'done']
+
 export function useBoard() {
   const [items, setItems] = useState<KanbanItem[]>(initialItems)
   const [loading, setLoading] = useState(true)
@@ -15,11 +17,14 @@ export function useBoard() {
     boardService
       .getItems()
       .then((data) => {
-        if (!cancelled && data.length > 0) setItems(data)
+        if (!cancelled) setItems(data)
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (!cancelled) {
-          setBackendMessage('Some backend endpoints are still not implemented yet. Showing demo data locally.')
+          const detail = error instanceof Error ? error.message : 'Unknown error'
+          setBackendMessage(
+            `Could not load work items from the backend (${detail}). Showing demo data locally.`,
+          )
         }
       })
       .finally(() => {
@@ -31,20 +36,36 @@ export function useBoard() {
     }
   }, [])
 
-  const moveItem = async (itemId: number, columnId: ColumnId) => {
+  const moveItem = async (itemId: number, columnId: ColumnId, requestedSortOrder: number) => {
     const item = items.find((current) => current.id === itemId)
-    if (!item || item.columnId === columnId) return
+    if (!item) return
+
+    const sourceLane = items.filter((current) => current.columnId === item.columnId)
+    const sourceIndex = sourceLane.findIndex((current) => current.id === itemId)
+    const destinationLane = items
+      .filter((current) => current.id !== itemId && current.columnId === columnId)
+    const sortOrder = Math.max(0, Math.min(requestedSortOrder, destinationLane.length))
+    if (item.columnId === columnId && sourceIndex === sortOrder) return
 
     setItems((current) =>
-      current.map((currentItem) =>
-        currentItem.id === itemId ? { ...currentItem, columnId } : currentItem,
-      ),
+      columnOrder.flatMap((laneId) => {
+        const lane = current.filter(
+          (currentItem) => currentItem.columnId === laneId && currentItem.id !== itemId,
+        )
+        if (laneId === columnId) {
+          lane.splice(sortOrder, 0, { ...item, columnId, sortOrder })
+        }
+        return lane.map((laneItem, index) => ({ ...laneItem, sortOrder: index }))
+      }),
     )
 
     try {
-      await boardService.updateColumn(item, columnId)
-    } catch {
-      setBackendMessage('The column change was saved locally. The backend is unavailable.')
+      await boardService.updateColumn(item, columnId, sortOrder)
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : 'Unknown error'
+      setBackendMessage(
+        `Could not save the column change to the backend (${detail}); the change remains local.`,
+      )
     }
   }
 

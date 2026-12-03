@@ -1,3 +1,4 @@
+import type { DragEvent } from 'react'
 import type { KanbanItem } from '../types/story.types'
 import { TaskList } from '../../tasks/components/TaskList'
 
@@ -5,6 +6,10 @@ interface StoryCardProps {
   item: KanbanItem
   relatedTitle?: string
   onDragStart: () => void
+  onDragOver: (event: DragEvent<HTMLElement>) => void
+  onDrop: (event: DragEvent<HTMLElement>) => void
+  onDragEnd: () => void
+  dropIndicator?: 'before' | 'after'
   onEdit?: (story: KanbanItem) => void
   onToggleTask: (taskId: number) => void
 }
@@ -13,16 +18,25 @@ export function StoryCard({
   item,
   relatedTitle,
   onDragStart,
+  onDragOver,
+  onDrop,
+  onDragEnd,
+  dropIndicator,
   onEdit,
   onToggleTask,
 }: StoryCardProps) {
+  const ownerLabel = item.ownerId === null ? 'Unassigned' : `User #${item.ownerId}`
+
   return (
     <article
-      className={`card ${item.type === 'bug' ? 'bug-card' : ''}`}
+      className={`card ${item.type === 'bug' ? 'bug-card' : ''} ${dropIndicator ? `drop-${dropIndicator}` : ''}`}
       draggable
       tabIndex={onEdit ? 0 : undefined}
       aria-label={onEdit ? `Open ${item.title} for editing` : undefined}
       onDragStart={onDragStart}
+      onDragOver={onDragOver}
+      onDrop={onDrop}
+      onDragEnd={onDragEnd}
       onClick={(event) => {
         if (
           event.target instanceof Element &&
@@ -58,16 +72,18 @@ export function StoryCard({
       {item.type === 'bug' && (
         <p className="relation">
           <span>Related to</span>
-          {relatedTitle}
+          {relatedTitle ?? 'Unlinked'}
         </p>
       )}
 
       <div className="card-footer">
         <div className="responsible">
-          <span className="avatar">{item.responsible.charAt(0).toUpperCase()}</span>
-          <span>{item.responsible}</span>
+          <span className="avatar">{ownerLabel.charAt(0).toUpperCase()}</span>
+          <span>{ownerLabel}</span>
         </div>
-        <span className="estimate">{item.estimation} p</span>
+        <span className="estimate">
+          {item.estimation === null ? 'N/A' : `${item.estimation} p`}
+        </span>
       </div>
     </article>
   )
