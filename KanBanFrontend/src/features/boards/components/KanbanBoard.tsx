@@ -13,7 +13,7 @@ const columns: { id: ColumnId; title: string }[] = [
 
 interface KanbanBoardProps {
   items: KanbanItem[]
-  onMove: (itemId: number, columnId: ColumnId) => void
+  onMove: (itemId: number, columnId: ColumnId, sortOrder: number) => void
   onEditStory: (story: KanbanItem) => void
   onToggleTask: (taskId: number) => void
 }
@@ -25,14 +25,64 @@ export function KanbanBoard({
   onToggleTask,
 }: KanbanBoardProps) {
   const [draggedId, setDraggedId] = useState<number | null>(null)
+  const [dropPosition, setDropPosition] = useState<{
+    itemId: number
+    before: boolean
+  } | null>(null)
 
   const relatedTitle = (storyId: number) =>
     items.find((item) => item.id === storyId)?.title ?? 'Unknown user story'
 
-  const handleDrop = (event: DragEvent, columnId: ColumnId) => {
+  const handleDrop = (event: DragEvent<HTMLElement>, columnId: ColumnId) => {
     event.preventDefault()
-    if (draggedId !== null) onMove(draggedId, columnId)
+    if (draggedId !== null) {
+      const sortOrder = items.filter(
+        (item) => item.columnId === columnId && item.id !== draggedId,
+      ).length
+      onMove(draggedId, columnId, sortOrder)
+    }
     setDraggedId(null)
+    setDropPosition(null)
+  }
+
+  const handleDragOverCard = (event: DragEvent<HTMLElement>, itemId: number) => {
+    event.preventDefault()
+    if (draggedId === null || draggedId === itemId) {
+      setDropPosition(null)
+      return
+    }
+
+    const bounds = event.currentTarget.getBoundingClientRect()
+    setDropPosition({
+      itemId,
+      before: event.clientY < bounds.top + bounds.height / 2,
+    })
+  }
+
+  const handleDropOnCard = (
+    event: DragEvent<HTMLElement>,
+    columnId: ColumnId,
+    targetItem: KanbanItem,
+  ) => {
+    event.preventDefault()
+    event.stopPropagation()
+    if (draggedId === null || draggedId === targetItem.id) {
+      setDraggedId(null)
+      setDropPosition(null)
+      return
+    }
+
+    const bounds = event.currentTarget.getBoundingClientRect()
+    const dropAfter = event.clientY >= bounds.top + bounds.height / 2
+    const targetLane = items.filter(
+      (item) => item.columnId === columnId && item.id !== draggedId,
+    )
+    const targetIndex = targetLane.findIndex((item) => item.id === targetItem.id)
+    if (targetIndex >= 0) {
+      onMove(draggedId, columnId, targetIndex + (dropAfter ? 1 : 0))
+    }
+    setDraggedId(null)
+    setDropPosition(null)
   }
 
   return (
@@ -56,8 +106,23 @@ export function KanbanBoard({
                 <StoryCard
                   item={item}
                   key={item.id}
-                  relatedTitle={item.type === 'bug' ? relatedTitle(item.relatedUserStoryId) : undefined}
+                  relatedTitle={
+                    item.type === 'bug' && item.relatedUserStoryId !== null
+                      ? relatedTitle(item.relatedUserStoryId)
+                      : undefined
+                  }
                   onDragStart={() => setDraggedId(item.id)}
+                  onDragOver={(event) => handleDragOverCard(event, item.id)}
+                  onDrop={(event) => handleDropOnCard(event, column.id, item)}
+                  onDragEnd={() => {
+                    setDraggedId(null)
+                    setDropPosition(null)
+                  }}
+                  dropIndicator={
+                    dropPosition?.itemId === item.id
+                      ? dropPosition.before ? 'before' : 'after'
+                      : undefined
+                  }
                   onEdit={() => onEditStory(item)}
                   onToggleTask={onToggleTask}
                 />

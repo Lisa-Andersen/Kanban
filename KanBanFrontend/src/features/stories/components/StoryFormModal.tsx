@@ -11,7 +11,7 @@ interface StoryFormModalProps {
   editingStoryId: number | null
   editingItem: KanbanItem | null
   items: KanbanItem[]
-  onDeleteItem: (item: KanbanItem) => Promise<void>
+  onDeleteItem: (item: KanbanItem) => Promise<boolean>
   onClose: () => void
   onSubmit: (event: FormEvent<HTMLFormElement>) => void
 }
@@ -38,14 +38,24 @@ export function StoryFormModal({
 }: StoryFormModalProps) {
   const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const availableOwnerIds = [...new Set(
+    items.flatMap((item) => item.ownerId === null ? [] : [item.ownerId]),
+  )].sort((a, b) => a - b)
+  const hasLinkedBugs = editingItem?.type === 'user-story' && items.some(
+    (item) => item.type === 'bug' && item.relatedUserStoryId === editingItem.id,
+  )
 
   const confirmDelete = async () => {
     if (!editingItem) return
 
     setIsDeleting(true)
     try {
-      await onDeleteItem(editingItem)
-      onClose()
+      if (await onDeleteItem(editingItem)) {
+        onClose()
+      } else {
+        setDeleteError('Delete the linked Bug User Stories before deleting this User Story.')
+      }
     } finally {
       setIsDeleting(false)
     }
@@ -118,6 +128,7 @@ export function StoryFormModal({
                   })
                 }
               >
+                <option value="" disabled>Select a user story</option>
                 {items.filter((item) => item.type === 'user-story').map((item) => (
                   <option key={item.id} value={item.id}>{item.title}</option>
                 ))}
@@ -127,12 +138,30 @@ export function StoryFormModal({
 
           <div className="form-row">
             <label>
-              Responsible
-              <input required value={draft.responsible} onChange={(event) => setDraft({ ...draft, responsible: event.target.value })} placeholder="Name" />
+              Owner ID (optional)
+              <select
+                aria-label="Owner ID (optional)"
+                value={draft.ownerId}
+                onChange={(event) => setDraft({ ...draft, ownerId: event.target.value })}
+              >
+                <option value="">Unassigned</option>
+                {availableOwnerIds.map((ownerId) => (
+                  <option key={ownerId} value={ownerId}>User #{ownerId}</option>
+                ))}
+              </select>
+              <small>Only IDs already assigned to work items are available.</small>
             </label>
             <label>
               Estimate
-              <input required type="number" min="1" value={draft.estimation} onChange={(event) => setDraft({ ...draft, estimation: Number(event.target.value) })} />
+              <input
+                type="number"
+                min="0"
+                value={draft.estimation ?? ''}
+                onChange={(event) => setDraft({
+                  ...draft,
+                  estimation: event.target.value === '' ? null : Number(event.target.value),
+                })}
+              />
             </label>
           </div>
 
@@ -184,6 +213,12 @@ export function StoryFormModal({
             <p id="delete-confirmation-description">
               Delete &quot;{editingItem.title}&quot;? This cannot be undone.
             </p>
+            {hasLinkedBugs && (
+              <p role="alert">
+                Delete the linked Bug User Stories before deleting this User Story.
+              </p>
+            )}
+            {deleteError && <p role="alert">{deleteError}</p>}
             <div className="modal-actions">
               <button
                 className="button ghost"
@@ -196,7 +231,7 @@ export function StoryFormModal({
               <button
                 className="button danger"
                 type="button"
-                disabled={isDeleting}
+                disabled={isDeleting || hasLinkedBugs}
                 onClick={confirmDelete}
               >
                 {isDeleting ? 'Deleting...' : 'Delete'}

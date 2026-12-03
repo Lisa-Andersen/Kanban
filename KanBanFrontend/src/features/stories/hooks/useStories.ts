@@ -2,12 +2,13 @@ import { useState, type Dispatch, type FormEvent, type SetStateAction } from 're
 import { storyService } from '../services/storyService'
 import type { BugUserStory, KanbanItem, UserStory } from '../types/story.types'
 import type { StoryDraft, StoryForm, StoryType } from '../types/storyForm.types'
+import type { ColumnId } from '../../boards/types/board.types'
 import { createTasks } from '../../tasks/utils/taskUtils'
 
 const emptyDraft: StoryDraft = {
   title: '',
   description: '',
-  responsible: '',
+  ownerId: '',
   estimation: 1,
   tasks: '',
   relatedUserStoryId: null,
@@ -15,6 +16,35 @@ const emptyDraft: StoryDraft = {
 }
 
 let nextTemporaryWorkItemId = -1
+
+const nextSortOrder = (items: KanbanItem[], columnId: ColumnId) =>
+  items
+    .filter((item) => item.columnId === columnId)
+    .reduce((max, item) => Math.max(max, item.sortOrder ?? -1), -1) + 1
+
+const replaceItem = (
+  current: KanbanItem[],
+  previous: KanbanItem,
+  updated: KanbanItem,
+  sortOrder: number,
+) => {
+  if (previous.columnId === updated.columnId) {
+    return current.map((item) => item.id === previous.id ? updated : item)
+  }
+
+  const withoutPrevious = current.filter((item) => item.id !== previous.id)
+  const previousSortOrder = previous.sortOrder
+    ?? current.filter((item) => item.columnId === previous.columnId).findIndex(
+      (item) => item.id === previous.id,
+    )
+  const adjusted = withoutPrevious.map((item) =>
+    item.columnId === previous.columnId && (item.sortOrder ?? 0) > previousSortOrder
+      ? { ...item, sortOrder: (item.sortOrder ?? 0) - 1 }
+      : item,
+  )
+
+  return [...adjusted, { ...updated, sortOrder }]
+}
 
 export function useStories(
   items: KanbanItem[],
@@ -59,7 +89,7 @@ export function useStories(
     setDraft({
       title: item.title,
       description: item.description,
-      responsible: item.responsible,
+      ownerId: item.ownerId?.toString() ?? '',
       estimation: item.estimation,
       tasks: item.type === 'user-story'
         ? item.tasks.map((task) => task.title).join('\n')
@@ -72,19 +102,21 @@ export function useStories(
   const submitStory = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const relatedUserStoryId = draft.relatedUserStoryId
+    const ownerId = draft.ownerId.trim() ? Number(draft.ownerId) : null
     if (
       !draft.title.trim() ||
       !draft.description.trim() ||
-      !draft.responsible.trim() ||
+      (ownerId !== null && !items.some((item) => item.ownerId === ownerId)) ||
       (form === 'bug' && relatedUserStoryId === null)
     ) return
 
     try {
       if (form === 'user') {
-        const story: Omit<UserStory, 'id' | 'type'> = {
+        const story: Omit<UserStory, 'id'> = {
+          type: 'user-story',
           title: draft.title.trim(),
           description: draft.description.trim(),
-          responsible: draft.responsible.trim(),
+          ownerId,
           estimation: draft.estimation,
           tasks: createTasks(draft.tasks),
           columnId: draft.columnId,
@@ -94,29 +126,34 @@ export function useStories(
             (item): item is UserStory =>
               item.id === editingStoryId && item.type === 'user-story',
           )
-          if (existing) {
-            const updated: UserStory = {
-              ...existing,
-              ...story,
-              tasks: createTasks(draft.tasks, existing.tasks),
-            }
-            const saved = await storyService.updateUserStory(updated)
-            setItems((current) =>
-              current.map((item) => item.id === editingStoryId ? saved : item),
-            )
-            closeForm()
-            return
+          if (!existing) return
+
+          const updated: UserStory = {
+            ...existing,
+            ...story,
+            tasks: createTasks(draft.tasks, existing.tasks),
           }
+          const sortOrder = nextSortOrder(items, updated.columnId)
+          await storyService.updateUserStory(updated)
+          if (existing.columnId !== updated.columnId) {
+            await storyService.moveItem(updated, updated.columnId, sortOrder)
+          }
+          setItems((current) => replaceItem(current, existing, updated, sortOrder))
+          closeForm()
           return
         }
         const created = await storyService.createUserStory(story)
-        setItems((current) => [...current, created])
+        setItems((current) => [
+          ...current,
+          { ...created, sortOrder: nextSortOrder(current, created.columnId) },
+        ])
       } else if (form === 'bug') {
         if (relatedUserStoryId === null) return
-        const bug: Omit<BugUserStory, 'id' | 'type'> = {
+        const bug: Omit<BugUserStory, 'id'> = {
+          type: 'bug',
           title: draft.title.trim(),
           description: draft.description.trim(),
-          responsible: draft.responsible.trim(),
+          ownerId,
           estimation: draft.estimation,
           relatedUserStoryId,
           columnId: draft.columnId,
@@ -126,60 +163,64 @@ export function useStories(
             (item): item is BugUserStory =>
               item.id === editingStoryId && item.type === 'bug',
           )
-          if (existing) {
-            const updated: BugUserStory = { ...existing, ...bug }
-            const saved = await storyService.updateBugStory(updated)
-            setItems((current) =>
-              current.map((item) => item.id === editingStoryId ? saved : item),
-            )
-            closeForm()
-            return
+          if (!existing) return
+
+          const updated: BugUserStory = { ...existing, ...bug }
+          const sortOrder = nextSortOrder(items, updated.columnId)
+          await storyService.updateBugStory(updated)
+          if (existing.columnId !== updated.columnId) {
+            await storyService.moveItem(updated, updated.columnId, sortOrder)
           }
+          setItems((current) => replaceItem(current, existing, updated, sortOrder))
+          closeForm()
           return
         }
         const created = await storyService.createBugStory(bug)
-        setItems((current) => [...current, created])
+        setItems((current) => [
+          ...current,
+          { ...created, sortOrder: nextSortOrder(current, created.columnId) },
+        ])
       }
       closeForm()
-    } catch {
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : 'Unknown error'
       if (editingStoryId !== null) {
-        setItems((current) =>
-          current.map((item) => {
-            if (item.id !== editingStoryId) return item
+        const existing = items.find((item) => item.id === editingStoryId)
+        if (!existing) return
 
-            if (item.type === 'user-story' && form === 'user') {
-              return {
-                ...item,
-                title: draft.title.trim(),
-                description: draft.description.trim(),
-                responsible: draft.responsible.trim(),
-                estimation: draft.estimation,
-                columnId: draft.columnId,
-                tasks: createTasks(draft.tasks, item.tasks),
-              }
-            }
-
-            if (item.type === 'bug' && form === 'bug' && relatedUserStoryId !== null) {
-              return {
-              ...item,
+        const updated: KanbanItem = existing.type === 'user-story' && form === 'user'
+          ? {
+            ...existing,
+            title: draft.title.trim(),
+            description: draft.description.trim(),
+            ownerId,
+            estimation: draft.estimation,
+            columnId: draft.columnId,
+            tasks: createTasks(draft.tasks, existing.tasks),
+          }
+          : existing.type === 'bug' && form === 'bug' && relatedUserStoryId !== null
+            ? {
+              ...existing,
               title: draft.title.trim(),
               description: draft.description.trim(),
-              responsible: draft.responsible.trim(),
+              ownerId,
               estimation: draft.estimation,
               relatedUserStoryId,
               columnId: draft.columnId,
-              }
             }
+            : existing
 
-            return item
-          }),
+        const sortOrder = nextSortOrder(items, updated.columnId)
+        setItems((current) => replaceItem(current, existing, updated, sortOrder))
+        setBackendMessage(
+          `Could not save changes to the backend (${detail}); the changes remain local.`,
         )
-        setBackendMessage('The changes were saved locally because the backend is unavailable.')
         closeForm()
         return
       }
 
       const localId = nextTemporaryWorkItemId--
+      const sortOrder = nextSortOrder(items, draft.columnId)
 
       if (form === 'user') {
         const story: UserStory = {
@@ -187,40 +228,56 @@ export function useStories(
           type: 'user-story',
           title: draft.title.trim(),
           description: draft.description.trim(),
-          responsible: draft.responsible.trim(),
+          ownerId,
           estimation: draft.estimation,
           tasks: createTasks(draft.tasks),
           columnId: draft.columnId,
+          sortOrder,
         }
         setItems((current) => [...current, story])
-      } else if (form === 'bug') {
-        if (relatedUserStoryId === null) return
+      } else if (form === 'bug' && relatedUserStoryId !== null) {
         const bug: BugUserStory = {
           id: localId,
           type: 'bug',
           title: draft.title.trim(),
           description: draft.description.trim(),
-          responsible: draft.responsible.trim(),
+          ownerId,
           estimation: draft.estimation,
           relatedUserStoryId,
           columnId: draft.columnId,
+          sortOrder,
         }
         setItems((current) => [...current, bug])
       }
 
-      setBackendMessage('The card was saved locally because the backend is unavailable.')
+      setBackendMessage(
+        `Could not create the work item in the backend (${detail}); the card was created locally.`,
+      )
       closeForm()
     }
   }
 
-  const deleteItem = async (item: KanbanItem) => {
+  const deleteItem = async (item: KanbanItem): Promise<boolean> => {
+    if (
+      item.type === 'user-story' &&
+      items.some((candidate) =>
+        candidate.type === 'bug' && candidate.relatedUserStoryId === item.id,
+      )
+    ) {
+      return false
+    }
+
     try {
       await storyService.deleteItem(item)
       setItems((current) => current.filter((currentItem) => currentItem.id !== item.id))
-    } catch {
+    } catch (error) {
       setItems((current) => current.filter((currentItem) => currentItem.id !== item.id))
-      setBackendMessage('The card was deleted locally because the backend could not delete it.')
+      const detail = error instanceof Error ? error.message : 'Unknown error'
+      setBackendMessage(
+        `Could not delete the work item from the backend (${detail}); the card was removed locally.`,
+      )
     }
+    return true
   }
 
   return {

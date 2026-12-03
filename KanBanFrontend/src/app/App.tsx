@@ -24,7 +24,7 @@ function App() {
     moveItem,
   } = useBoard()
   const stories = useStories(items, setItems, setBackendMessage)
-  const { toggleTask } = useTasks(setItems)
+  const { toggleTask } = useTasks(items, setItems, setBackendMessage)
 
   const pingBackend = async () => {
     setIsPingingBackend(true)

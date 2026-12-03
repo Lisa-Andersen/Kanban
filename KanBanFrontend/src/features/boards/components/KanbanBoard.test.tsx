@@ -10,7 +10,7 @@ const items: KanbanItem[] = [
     title: 'Create account',
     description: 'Allow account creation',
     tasks: [],
-    responsible: 'Anna',
+    ownerId: null,
     estimation: 3,
     columnId: 'backlog',
   },
@@ -19,7 +19,7 @@ const items: KanbanItem[] = [
     type: 'bug',
     title: 'Account form fails',
     description: 'The form rejects valid data',
-    responsible: 'Mikkel',
+    ownerId: null,
     estimation: 1,
     relatedUserStoryId: 99,
     columnId: 'qa-test',
@@ -59,7 +59,85 @@ describe('KanbanBoard', () => {
     fireEvent.dragStart(card!)
     fireEvent.drop(doneColumn!)
 
-    expect(onMove).toHaveBeenCalledWith(1, 'done')
+    expect(onMove).toHaveBeenCalledWith(1, 'done', 0)
+  })
+
+  it.each([
+    ['First', 'Third', 20, 1],
+    ['Third', 'First', 80, 1],
+    ['Third', 'First', 20, 0],
+  ])('drops %s relative to %s at y=%i', (sourceTitle, targetTitle, clientY, sortOrder) => {
+    const onMove = vi.fn()
+    const stories: UserStory[] = [
+      {
+        id: 11,
+        type: 'user-story',
+        title: 'First',
+        description: '',
+        tasks: [],
+        ownerId: null,
+        estimation: 3,
+        columnId: 'backlog',
+        sortOrder: 0,
+      },
+      {
+        id: 12,
+        type: 'user-story',
+        title: 'Second',
+        description: '',
+        tasks: [],
+        ownerId: null,
+        estimation: 3,
+        columnId: 'backlog',
+        sortOrder: 1,
+      },
+      {
+        id: 13,
+        type: 'user-story',
+        title: 'Third',
+        description: '',
+        tasks: [],
+        ownerId: null,
+        estimation: 3,
+        columnId: 'backlog',
+        sortOrder: 2,
+      },
+    ]
+    render(
+      <KanbanBoard
+        items={stories}
+        onMove={onMove}
+        onEditStory={vi.fn()}
+        onToggleTask={vi.fn()}
+      />,
+    )
+    const source = screen.getByRole('article', { name: `Open ${sourceTitle} for editing` })
+    const target = screen.getByRole('article', { name: `Open ${targetTitle} for editing` })
+    Object.defineProperty(target, 'getBoundingClientRect', {
+      value: () => ({
+        top: 0,
+        bottom: 100,
+        left: 0,
+        right: 100,
+        width: 100,
+        height: 100,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }),
+    })
+
+    fireEvent.dragStart(source)
+    fireEvent.dragOver(target, { clientY })
+    const dropEvent = new Event('drop', { bubbles: true, cancelable: true })
+    Object.defineProperty(dropEvent, 'clientY', { value: clientY })
+    fireEvent(target, dropEvent)
+
+    expect(onMove).toHaveBeenCalledWith(
+      stories.find((story) => story.title === sourceTitle)?.id,
+      'backlog',
+      sortOrder,
+    )
   })
 
   it('passes story edits and task toggles to their callbacks', () => {
@@ -71,7 +149,7 @@ describe('KanbanBoard', () => {
       title: 'Create account',
       description: 'Allow account creation',
       tasks: [{ id: 10, title: 'Validate form', completed: false }],
-      responsible: 'Anna',
+      ownerId: null,
       estimation: 3,
       columnId: 'backlog',
     }

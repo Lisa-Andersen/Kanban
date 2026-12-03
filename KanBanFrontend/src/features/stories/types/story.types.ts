@@ -7,9 +7,14 @@ export interface UserStory {
   title: string
   description: string
   tasks: Task[]
-  responsible: string
-  estimation: number
+  ownerId: number | null
+  estimation: number | null
   columnId: ColumnId
+  featureId?: number | null
+  priorityId?: number
+  userNote?: string | null
+  sprintDone?: number | null
+  sortOrder?: number
 }
 
 export interface BugUserStory {
@@ -17,10 +22,15 @@ export interface BugUserStory {
   type: 'bug'
   title: string
   description: string
-  responsible: string
-  estimation: number
-  relatedUserStoryId: number
+  ownerId: number | null
+  estimation: number | null
+  relatedUserStoryId: number | null
   columnId: ColumnId
+  featureId?: number | null
+  priorityId?: number
+  userNote?: string | null
+  sprintDone?: number | null
+  sortOrder?: number
 }
 
 export type KanbanItem = UserStory | BugUserStory
