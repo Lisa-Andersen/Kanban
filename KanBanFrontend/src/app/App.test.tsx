@@ -18,6 +18,7 @@ describe('Kanban board', () => {
   afterEach(() => {
     cleanup()
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
   })
 
   // Test to verify that all board columns and demo stories are displayed correctly
@@ -118,7 +119,7 @@ describe('Kanban board', () => {
     const user = userEvent.setup()
     render(<App />)
 
-    await user.click(await screen.findByRole('button', { name: 'Edit Create a new user' }))
+    await user.click(await screen.findByRole('article', { name: 'Open Create a new user for editing' }))
 
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).queryByLabelText('Work item type')).not.toBeInTheDocument()
@@ -151,7 +152,7 @@ describe('Kanban board', () => {
     const user = userEvent.setup()
     render(<App />)
 
-    await user.click(await screen.findByRole('button', { name: 'Edit Card disappears after refresh' }))
+    await user.click(await screen.findByRole('article', { name: 'Open Card disappears after refresh for editing' }))
 
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByRole('heading', { name: 'Edit Bug User Story' })).toBeInTheDocument()
@@ -164,6 +165,63 @@ describe('Kanban board', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
 
     expect(await screen.findByText('Card stays in its new column')).toBeInTheDocument()
+  })
+
+  it('confirms and deletes a user story from its edit modal and removes its tasks', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(await screen.findByRole('article', { name: 'Open Create a new user for editing' }))
+    const editDialog = screen.getByRole('dialog')
+    await user.click(within(editDialog).getByRole('button', { name: 'Delete' }))
+
+    const confirmation = screen.getByRole('alertdialog')
+    expect(confirmation).toHaveTextContent(
+      'Delete "Create a new user"? This cannot be undone.',
+    )
+    await user.click(within(confirmation).getByRole('button', { name: 'Delete' }))
+
+    expect(await screen.findByText('The card was deleted locally because the backend could not delete it.')).toBeInTheDocument()
+    expect(screen.queryByText('Create a new user')).not.toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: 'Add validation' })).not.toBeInTheDocument()
+    expect(fetch).toHaveBeenCalledWith('/api/workitems/1', expect.objectContaining({
+      method: 'DELETE',
+    }))
+  })
+
+  it('confirms and deletes a bug user story without deleting its related user story', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(await screen.findByRole('article', { name: 'Open Card disappears after refresh for editing' }))
+    const editDialog = screen.getByRole('dialog')
+    await user.click(within(editDialog).getByRole('button', { name: 'Delete' }))
+    const confirmation = screen.getByRole('alertdialog')
+    await user.click(within(confirmation).getByRole('button', { name: 'Delete' }))
+
+    expect(await screen.findByText('The card was deleted locally because the backend could not delete it.')).toBeInTheDocument()
+    expect(screen.queryByText('Card disappears after refresh')).not.toBeInTheDocument()
+    expect(screen.getByText('Filter Kanban cards')).toBeInTheDocument()
+    expect(fetch).toHaveBeenCalledWith('/api/workitems/3', expect.objectContaining({
+      method: 'DELETE',
+    }))
+  })
+
+  it('leaves a work item unchanged when deletion is cancelled', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(await screen.findByRole('article', { name: 'Open Create a new user for editing' }))
+    const editDialog = screen.getByRole('dialog')
+    await user.click(within(editDialog).getByRole('button', { name: 'Delete' }))
+    const confirmation = screen.getByRole('alertdialog')
+    await user.click(within(confirmation).getByRole('button', { name: 'Cancel' }))
+
+    expect(screen.getByText('Create a new user')).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(screen.queryByText('The card was deleted locally because the backend could not delete it.')).not.toBeInTheDocument()
+    expect(vi.mocked(fetch).mock.calls.some(([, options]) => options?.method === 'DELETE')).toBe(false)
   })
 
   it('moves a story by dropping it into another column', async () => {

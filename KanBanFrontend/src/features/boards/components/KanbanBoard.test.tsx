@@ -85,9 +85,10 @@ describe('KanbanBoard', () => {
       />,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Create account' }))
+    fireEvent.click(screen.getByRole('article', { name: 'Open Create account for editing' }))
     fireEvent.click(within(screen.getByRole('list')).getByRole('checkbox'))
 
+    expect(onEditStory).toHaveBeenCalledTimes(1)
     expect(onEditStory).toHaveBeenCalledWith(storyWithTask)
     expect(onToggleTask).toHaveBeenCalledWith(10)
   })
@@ -104,8 +105,40 @@ describe('KanbanBoard', () => {
       />,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Account form fails' }))
+    fireEvent.click(screen.getByRole('article', { name: 'Open Account form fails for editing' }))
 
     expect(onEditStory).toHaveBeenCalledWith(items[1])
+  })
+
+  it('opens a story for editing with the Enter key', () => {
+    const onEditStory = vi.fn()
+
+    render(
+      <KanbanBoard
+        items={[items[0]]}
+        onMove={vi.fn()}
+        onEditStory={onEditStory}
+        onToggleTask={vi.fn()}
+      />,
+    )
+
+    fireEvent.keyDown(screen.getByRole('article', { name: 'Open Create account for editing' }), {
+      key: 'Enter',
+    })
+
+    expect(onEditStory).toHaveBeenCalledWith(items[0])
+  })
+
+  it('does not show delete actions on board cards', () => {
+    render(
+      <KanbanBoard
+        items={items}
+        onMove={vi.fn()}
+        onEditStory={vi.fn()}
+        onToggleTask={vi.fn()}
+      />,
+    )
+
+    expect(screen.queryByRole('button', { name: /^Delete/ })).not.toBeInTheDocument()
   })
 })

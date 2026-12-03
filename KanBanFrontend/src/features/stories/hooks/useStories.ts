@@ -213,6 +213,16 @@ export function useStories(
     }
   }
 
+  const deleteItem = async (item: KanbanItem) => {
+    try {
+      await storyService.deleteItem(item)
+      setItems((current) => current.filter((currentItem) => currentItem.id !== item.id))
+    } catch {
+      setItems((current) => current.filter((currentItem) => currentItem.id !== item.id))
+      setBackendMessage('The card was deleted locally because the backend could not delete it.')
+    }
+  }
+
   return {
     form,
     draft,
@@ -223,5 +233,6 @@ export function useStories(
     closeForm,
     openEditForm,
     submitStory,
+    deleteItem,
   }
 }

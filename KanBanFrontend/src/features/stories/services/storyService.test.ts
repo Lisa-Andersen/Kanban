@@ -90,9 +90,9 @@ describe('storyService', () => {
   })
 
   it.each([
-    [{ id: 1, type: 'user-story', title: 'Story', description: '', tasks: [], responsible: '', estimation: 1, columnId: 'backlog' } as UserStory, '/api/userstories/1'],
-    [{ id: 2, type: 'bug', title: 'Bug', description: '', responsible: '', estimation: 1, relatedUserStoryId: 1, columnId: 'backlog' } as BugUserStory, '/api/buguserstories/2'],
-  ])('deletes an item using its type-specific endpoint', async (item, path) => {
+    [{ id: 1, type: 'user-story', title: 'Story', description: '', tasks: [], responsible: '', estimation: 1, columnId: 'backlog' } as UserStory, '/api/workitems/1'],
+    [{ id: 2, type: 'bug', title: 'Bug', description: '', responsible: '', estimation: 1, relatedUserStoryId: 1, columnId: 'backlog' } as BugUserStory, '/api/workitems/2'],
+  ])('deletes an item using the shared work-items endpoint', async (item, path) => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }))
     vi.stubGlobal('fetch', fetchMock)
 

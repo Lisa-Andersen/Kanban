@@ -48,7 +48,13 @@
   border: 1px solid transparent; 
   padding: 8px 14px; 
   font: 700 14px/1 var(--sans); 
-  cursor: pointer; 
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    color 160ms ease,
+    transform 160ms ease;
 }
 
 .button.primary 
@@ -70,6 +76,50 @@
   color: #596174; 
   background: #fff; 
   border-color: #dfe3ea; 
+}
+
+.button:hover:not(:disabled)
+{
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(38, 48, 68, .14);
+}
+
+.button.primary:hover:not(:disabled)
+{
+  background: #4c4cc4;
+  border-color: #4c4cc4;
+}
+
+.button.secondary:hover:not(:disabled)
+{
+  background: #fff5f6;
+  border-color: #d995a2;
+}
+
+.button.ghost:hover:not(:disabled)
+{
+  background: #f7f8fc;
+  border-color: #c7cddd;
+}
+
+.button:active:not(:disabled)
+{
+  transform: translateY(0) scale(.98);
+  box-shadow: none;
+}
+
+.button:disabled
+{
+  cursor: not-allowed;
+  opacity: .6;
+}
+
+.button:focus-visible,
+.notice button:focus-visible,
+.close-button:focus-visible
+{
+  outline: 3px solid rgba(91, 91, 214, .4);
+  outline-offset: 2px;
 }
 
 .notice 
@@ -206,8 +256,26 @@
   border-radius: 9px; 
   background: #fff; 
   box-shadow: 0 2px 5px rgba(38,48,68,.06); 
-  cursor: grab; 
+  cursor: grab;
   text-align: left; 
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms ease;
+}
+
+.card:hover
+{
+  border-color: #b1a9a9;
+  box-shadow:
+    0 2px 6px rgba(38, 48, 68, .08),
+    inset 0 0 0 1px rgba(91, 91, 214, .04);
+}
+
+.card:hover h3
+{
+  color: #4c4cc4;
 }
 
 .card:active 
@@ -215,9 +283,20 @@
   cursor: grabbing; 
 }
 
+.card:focus-visible
+{
+  outline: 3px solid rgba(91, 91, 214, .4);
+  outline-offset: 2px;
+}
+
 .bug-card 
 { 
   border-left: 3px solid #d46a7d; 
+}
+
+.bug-card:hover
+{
+  border-left-color: #bd4d65;
 }
 
 .card-heading 
@@ -226,31 +305,6 @@
   justify-content: space-between; 
   align-items: center; 
   margin-bottom: 9px; 
-}
-
-.card-heading-actions 
-{ 
-  display: flex; 
-  align-items: center; 
-  gap: 6px; 
-}
-
-.edit-button 
-{ 
-  border: 1px solid #dfe3ea; 
-  border-radius: 5px; 
-  background: #fff; 
-  color: #656d7d; 
-  padding: 4px 7px; 
-  font-size: 10px; 
-  font-weight: 700; 
-  cursor: pointer; 
-}
-
-.edit-button:hover 
-{ 
-  border-color: #7777cf; 
-  color: #5555b5; 
 }
 
 .badge 
@@ -462,6 +516,81 @@
 { 
   justify-content: flex-end; 
   margin-top: 4px; 
+}
+
+.modal-actions .delete-work-item
+{
+  margin-right: auto;
+}
+
+.modal-actions-right
+{
+  display: flex;
+  gap: 10px;
+}
+
+.confirmation-backdrop
+{
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(30,36,51,.55);
+}
+
+.confirmation-modal
+{
+  width: min(420px, 100%);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 20px 60px rgba(20,27,45,.3);
+  padding: 22px;
+  box-sizing: border-box;
+}
+
+.confirmation-modal h2
+{
+  margin: 0 0 10px;
+  color: #172033;
+  font-size: 20px;
+}
+
+.confirmation-modal p
+{
+  margin: 0 0 20px;
+  color: #596174;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.button.danger
+{
+  color: #fff;
+  background: #a33b50;
+  border-color: #a33b50;
+}
+
+.button.danger:hover
+{
+  background: #872e40;
+}
+
+@media (prefers-reduced-motion: reduce)
+{
+  .button,
+  .card
+  {
+    transition: none;
+  }
+
+  .button:hover:not(:disabled),
+  .button:active:not(:disabled),
+  .card:hover
+  {
+    transform: none;
+  }
 }
 
 @media (max-width: 900px) 
