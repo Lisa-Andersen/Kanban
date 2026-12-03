@@ -5,5 +5,5 @@ public record User(
     string Name,
     //string Email, //remove comment when needed
     //string Password, //remove comment when needed
-    int AccessLevel
+    AccessLevel AccessLevel
 );
