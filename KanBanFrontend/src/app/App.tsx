@@ -137,6 +137,8 @@ function App() {
           onMove={moveItem}
           onEditStory={stories.openEditForm}
           onToggleTask={toggleTask}
+          onPriorityChange={stories.changePriority}
+          updatingPriorityIds={stories.updatingPriorityIds}
         />
       )}
 

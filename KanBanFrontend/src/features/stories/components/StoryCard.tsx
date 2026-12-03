@@ -5,6 +5,7 @@ import { TaskList } from '../../tasks/components/TaskList'
 interface StoryCardProps {
   item: KanbanItem
   ownerName?: string
+  priorityUpdating: boolean
   relatedTitle?: string
   onDragStart: () => void
   onDragOver: (event: DragEvent<HTMLElement>) => void
@@ -13,11 +14,20 @@ interface StoryCardProps {
   dropIndicator?: 'before' | 'after'
   onEdit?: (story: KanbanItem) => void
   onToggleTask: (taskId: number) => void
+  onPriorityChange: (itemId: number, priorityId: number) => void
 }
+
+const priorities = [
+  { id: 1, label: 'Essential' },
+  { id: 2, label: 'High' },
+  { id: 3, label: 'Medium' },
+  { id: 4, label: 'Low' },
+]
 
 export function StoryCard({
   item,
   ownerName,
+  priorityUpdating,
   relatedTitle,
   onDragStart,
   onDragOver,
@@ -26,10 +36,14 @@ export function StoryCard({
   dropIndicator,
   onEdit,
   onToggleTask,
+  onPriorityChange,
 }: StoryCardProps) {
   const ownerLabel = item.ownerId === null
     ? 'Unassigned'
     : ownerName ?? `User #${item.ownerId}`
+  const priorityId = priorities.some((priority) => priority.id === item.priorityId)
+    ? item.priorityId ?? 3
+    : 3
 
   return (
     <article
@@ -62,6 +76,17 @@ export function StoryCard({
         <span className={`badge ${item.type}`}>
           {item.type === 'bug' ? 'BUG' : 'STORY'}
         </span>
+        <select
+          className={`priority-select priority-${priorityId}`}
+          aria-label={`Priority for ${item.title}`}
+          value={priorityId}
+          disabled={priorityUpdating}
+          onChange={(event) => onPriorityChange(item.id, Number(event.target.value))}
+        >
+          {priorities.map((priority) => (
+            <option key={priority.id} value={priority.id}>{priority.label}</option>
+          ))}
+        </select>
       </div>
       <h3>{item.title}</h3>
       <p className="description">{item.description}</p>

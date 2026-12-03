@@ -35,6 +35,7 @@ describe('KanbanBoard', () => {
         onMove={vi.fn()}
         onEditStory={vi.fn()}
         onToggleTask={vi.fn()}
+        onPriorityChange={vi.fn()}
       />,
     )
 
@@ -53,11 +54,31 @@ describe('KanbanBoard', () => {
         onMove={vi.fn()}
         onEditStory={vi.fn()}
         onToggleTask={vi.fn()}
+        onPriorityChange={vi.fn()}
       />,
     )
 
     expect(screen.getByText('Taylor')).toBeInTheDocument()
     expect(screen.queryByText('User #2')).not.toBeInTheDocument()
+  })
+
+  it('lets the user change a card priority directly', () => {
+    const onPriorityChange = vi.fn()
+    render(
+      <KanbanBoard
+        items={items}
+        onMove={vi.fn()}
+        onEditStory={vi.fn()}
+        onToggleTask={vi.fn()}
+        onPriorityChange={onPriorityChange}
+      />,
+    )
+
+    fireEvent.change(screen.getByLabelText('Priority for Create account'), {
+      target: { value: '1' },
+    })
+
+    expect(onPriorityChange).toHaveBeenCalledWith(1, 1)
   })
 
   it('moves the dragged card into the dropped column', () => {
@@ -68,6 +89,7 @@ describe('KanbanBoard', () => {
         onMove={onMove}
         onEditStory={vi.fn()}
         onToggleTask={vi.fn()}
+        onPriorityChange={vi.fn()}
       />,
     )
     const card = container.querySelector('article')
@@ -128,6 +150,7 @@ describe('KanbanBoard', () => {
         onMove={onMove}
         onEditStory={vi.fn()}
         onToggleTask={vi.fn()}
+        onPriorityChange={vi.fn()}
       />,
     )
     const source = screen.getByRole('article', { name: `Open ${sourceTitle} for editing` })
@@ -179,6 +202,7 @@ describe('KanbanBoard', () => {
         onMove={vi.fn()}
         onEditStory={onEditStory}
         onToggleTask={onToggleTask}
+        onPriorityChange={vi.fn()}
       />,
     )
 
@@ -199,6 +223,7 @@ describe('KanbanBoard', () => {
         onMove={vi.fn()}
         onEditStory={onEditStory}
         onToggleTask={vi.fn()}
+        onPriorityChange={vi.fn()}
       />,
     )
 
@@ -216,6 +241,7 @@ describe('KanbanBoard', () => {
         onMove={vi.fn()}
         onEditStory={onEditStory}
         onToggleTask={vi.fn()}
+        onPriorityChange={vi.fn()}
       />,
     )
 
@@ -233,6 +259,7 @@ describe('KanbanBoard', () => {
         onMove={vi.fn()}
         onEditStory={vi.fn()}
         onToggleTask={vi.fn()}
+        onPriorityChange={vi.fn()}
       />,
     )
 
