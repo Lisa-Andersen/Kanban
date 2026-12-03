@@ -103,6 +103,36 @@ describe('storyService', () => {
     }))
   })
 
+  it('updates and persists the priority of a work item', async () => {
+    const item: UserStory = {
+      id: 21,
+      type: 'user-story',
+      title: 'Prioritized story',
+      description: 'Details',
+      tasks: [{ id: 31, title: 'Keep task data', completed: false }],
+      ownerId: 7,
+      estimation: 2,
+      columnId: 'backlog',
+      priorityId: 3,
+      featureId: 4,
+      userNote: 'Keep existing metadata',
+      sprintDone: null,
+      sortOrder: 1,
+    }
+    const updatedItem = { ...item, priorityId: 1 }
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(storyService.updatePriority(item, 1)).resolves.toBeUndefined()
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/workitems/21',
+      expect.objectContaining({
+        method: 'PUT',
+        body: JSON.stringify(mapKanbanItemToWorkItemDto(updatedItem)),
+      }),
+    )
+  })
+
   it('deletes either item type through the shared work-items endpoint', async () => {
     const item: UserStory = {
       id: 8,

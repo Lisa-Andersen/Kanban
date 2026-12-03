@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
@@ -80,6 +80,95 @@ describe('Kanban board', () => {
     )
     expect(JSON.parse(String(createCall?.[1]?.body)).ownerId).toBeNull()
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('saves priority changes for user stories and bugs to the backend', async () => {
+    const user = userEvent.setup()
+    const workItems = [
+      {
+        id: 21,
+        featureId: 4,
+        title: 'Prioritized story',
+        description: 'A story that needs a clear priority',
+        stateId: 1,
+        state: 'Backlog',
+        priorityId: 3,
+        priority: 'Medium',
+        type: 'UserStory',
+        estimatedDays: 2,
+        userNote: 'Preserved note',
+        parentWorkItemId: null,
+        ownerId: 7,
+        sprintDone: null,
+        sortOrder: 0,
+        tasks: [{ id: 31, title: 'Keep task data', done: false }],
+      },
+      {
+        id: 22,
+        featureId: null,
+        title: 'Prioritized bug',
+        description: 'A bug that needs a clear priority',
+        stateId: 2,
+        state: 'ToDo',
+        priorityId: 4,
+        priority: 'Low',
+        type: 'Bug',
+        estimatedDays: 1,
+        userNote: null,
+        parentWorkItemId: 21,
+        ownerId: null,
+        sprintDone: null,
+        sortOrder: 0,
+        tasks: [],
+      },
+    ]
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === '/api/workitems' && !init?.method) {
+        return new Response(JSON.stringify(workItems), { status: 200 })
+      }
+      if (String(input) === '/api/workitems/21' && init?.method === 'PUT') {
+        return new Response(null, { status: 204 })
+      }
+      if (String(input) === '/api/workitems/22' && init?.method === 'PUT') {
+        return new Response(null, { status: 204 })
+      }
+      return new Response(JSON.stringify([]), { status: 200 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<App />)
+
+    const priority = await screen.findByLabelText('Priority for Prioritized story')
+    expect(priority).toHaveValue('3')
+    await user.selectOptions(priority, '1')
+
+    await waitFor(() => expect(priority).toHaveValue('1'))
+    const updateCall = fetchMock.mock.calls.find(
+      ([input, init]) => String(input) === '/api/workitems/21' && init?.method === 'PUT',
+    )
+    expect(updateCall).toBeDefined()
+    expect(JSON.parse(String(updateCall?.[1]?.body))).toMatchObject({
+      priorityId: 1,
+      priority: 'Essential',
+      title: 'Prioritized story',
+      featureId: 4,
+      ownerId: 7,
+      userNote: 'Preserved note',
+      tasks: [{ id: 31, title: 'Keep task data', done: false }],
+    })
+
+    const bugPriority = screen.getByLabelText('Priority for Prioritized bug')
+    expect(bugPriority).toHaveValue('4')
+    await user.selectOptions(bugPriority, '2')
+    await waitFor(() => expect(bugPriority).toHaveValue('2'))
+    const bugUpdateCall = fetchMock.mock.calls.find(
+      ([input, init]) => String(input) === '/api/workitems/22' && init?.method === 'PUT',
+    )
+    expect(JSON.parse(String(bugUpdateCall?.[1]?.body))).toMatchObject({
+      priorityId: 2,
+      priority: 'High',
+      type: 'Bug',
+      parentWorkItemId: 21,
+    })
   })
 
   it('only offers owner IDs already present on loaded work items', async () => {

@@ -17,6 +17,8 @@ interface KanbanBoardProps {
   onMove: (itemId: number, columnId: ColumnId, sortOrder: number) => void
   onEditStory: (story: KanbanItem) => void
   onToggleTask: (taskId: number) => void
+  onPriorityChange: (itemId: number, priorityId: number) => void
+  updatingPriorityIds?: ReadonlySet<number>
   users?: User[]
 }
 
@@ -25,6 +27,8 @@ export function KanbanBoard({
   onMove,
   onEditStory,
   onToggleTask,
+  onPriorityChange,
+  updatingPriorityIds = new Set(),
   users = [],
 }: KanbanBoardProps) {
   const [draggedId, setDraggedId] = useState<number | null>(null)
@@ -110,6 +114,8 @@ export function KanbanBoard({
                   item={item}
                   key={item.id}
                   ownerName={users.find((user) => user.id === item.ownerId)?.name}
+                  priorityUpdating={updatingPriorityIds.has(item.id)}
+                  onPriorityChange={onPriorityChange}
                   relatedTitle={
                     item.type === 'bug' && item.relatedUserStoryId !== null
                       ? relatedTitle(item.relatedUserStoryId)

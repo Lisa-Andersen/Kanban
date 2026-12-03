@@ -36,6 +36,13 @@ export const storyService = {
     )
   },
 
+  async updatePriority(item: KanbanItem, priorityId: number): Promise<void> {
+    await api.put<void>(
+      `${WORK_ITEMS_PATH}/${item.id}`,
+      mapKanbanItemToWorkItemDto({ ...item, priorityId }),
+    )
+  },
+
   async deleteItem(item: KanbanItem): Promise<void> {
     return api.delete(`${WORK_ITEMS_PATH}/${item.id}`)
   },

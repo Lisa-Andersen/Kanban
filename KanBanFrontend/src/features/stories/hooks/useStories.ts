@@ -56,6 +56,9 @@ export function useStories(
   const [form, setForm] = useState<StoryForm>(null)
   const [draft, setDraft] = useState<StoryDraft>(emptyDraft)
   const [editingStoryId, setEditingStoryId] = useState<number | null>(null)
+  const [updatingPriorityIds, setUpdatingPriorityIds] = useState<Set<number>>(
+    () => new Set(),
+  )
 
   const openForm = (type: StoryType = 'user') => {
     setDraft({
@@ -99,6 +102,41 @@ export function useStories(
       relatedUserStoryId: item.type === 'bug' ? item.relatedUserStoryId : null,
       columnId: item.columnId,
     })
+  }
+
+  const changePriority = async (itemId: number, priorityId: number) => {
+    const item = items.find((candidate) => candidate.id === itemId)
+    if (!item || (item.priorityId ?? 3) === priorityId || updatingPriorityIds.has(itemId)) {
+      return
+    }
+
+    setUpdatingPriorityIds((current) => new Set(current).add(itemId))
+    setItems((current) => current.map((candidate) =>
+      candidate.id === itemId ? { ...candidate, priorityId } : candidate,
+    ))
+
+    try {
+      if (item.id <= 0) {
+        throw new Error('This work item has not been saved to the backend.')
+      }
+      await storyService.updatePriority(item, priorityId)
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : 'Unknown error'
+      setItems((current) => current.map((candidate) =>
+        candidate.id === itemId && candidate.priorityId === priorityId
+          ? { ...candidate, priorityId: item.priorityId }
+          : candidate,
+      ))
+      setBackendMessage(
+        `Could not save the priority to the backend (${detail}); the previous priority was restored.`,
+      )
+    } finally {
+      setUpdatingPriorityIds((current) => {
+        const next = new Set(current)
+        next.delete(itemId)
+        return next
+      })
+    }
   }
 
   const submitStory = async (event: FormEvent<HTMLFormElement>) => {
@@ -291,6 +329,8 @@ export function useStories(
     changeFormType,
     closeForm,
     openEditForm,
+    changePriority,
+    updatingPriorityIds,
     submitStory,
     deleteItem,
   }

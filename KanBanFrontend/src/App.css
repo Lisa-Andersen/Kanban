@@ -347,6 +347,57 @@
   color: #b44e63; 
 }
 
+.priority-select
+{
+  max-width: 104px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  padding: 3px 6px;
+  font: 800 10px/1.2 var(--sans);
+  cursor: pointer;
+}
+
+.priority-select:hover:not(:disabled)
+{
+  filter: brightness(.96);
+}
+
+.priority-select:focus-visible
+{
+  outline: 2px solid #596174;
+  outline-offset: 2px;
+}
+
+.priority-select:disabled
+{
+  cursor: wait;
+  opacity: .75;
+}
+
+.priority-1
+{
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.priority-2
+{
+  background: #ffedd5;
+  color: #9a3412;
+}
+
+.priority-3
+{
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.priority-4
+{
+  background: #dcfce7;
+  color: #166534;
+}
+
 .estimate 
 { 
   color: #7c8494; 
