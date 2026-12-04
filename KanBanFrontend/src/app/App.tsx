@@ -78,7 +78,7 @@ function App() {
       <header className="topbar">
         <div>
           <p className="eyebrow">Project workspace</p>
-          <h1>Kanban Board</h1>
+          <h1>Kanban Board test</h1>
         </div>
         <div className="header-actions">
           <button
